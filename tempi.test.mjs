@@ -48,3 +48,32 @@ test('(14/12) nome del file con gira=1 se l\'anteprima era girata', () => {
   assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', true), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4 gira=1.mp4');
   assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', false), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4.mp4');
 });
+
+// (14/12) controlli dopo lo Stop: verde (si), giallo (attenzione), rosso (no)
+const buona = { larg: 1920, alt: 1080, campioni: 40, conFaccia: 38, largFaccia: 0.22, luce: 0.45,
+  luceFaccia: 0.42, durataDopoLoop: 20, durataLoop: 16, lat: 0.176, audio: true };
+const stato = (r, chiave) => r.find(x => x.chiave === chiave).esito;
+
+test('ripresa buona: tutto verde', () => {
+  const r = T.valutaRipresa(buona);
+  assert.deepEqual(r.map(x => x.chiave), ['faccia', 'orizzontale', 'luce', 'lunghezza', 'cuffie', 'audio']);
+  assert.ok(r.every(x => x.esito === 'si'), JSON.stringify(r));
+});
+test('faccia trovata poco o troppo piccola: rosso', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, conFaccia: 20 }), 'faccia'), 'no');
+  assert.equal(stato(T.valutaRipresa({ ...buona, largFaccia: 0.06 }), 'faccia'), 'no');
+  assert.equal(stato(T.valutaRipresa({ ...buona, campioni: 0, conFaccia: 0 }), 'faccia'), 'no');
+});
+test('verticale: rosso', () => { assert.equal(stato(T.valutaRipresa({ ...buona, larg: 1080, alt: 1920 }), 'orizzontale'), 'no'); });
+test('buio rosso, controluce giallo', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, luce: 0.10 }), 'luce'), 'no');
+  assert.equal(stato(T.valutaRipresa({ ...buona, luce: 0.6, luceFaccia: 0.2 }), 'luce'), 'attenzione');
+});
+test('loop non arrivato alla fine: rosso', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, durataDopoLoop: 9 }), 'lunghezza'), 'no');
+});
+test('cuffie: ritardo 0 rosso, da altoparlante giallo', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0 }), 'cuffie'), 'no');
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0.013 }), 'cuffie'), 'attenzione');
+});
+test('senza audio di riferimento: rosso', () => { assert.equal(stato(T.valutaRipresa({ ...buona, audio: false }), 'audio'), 'no'); });

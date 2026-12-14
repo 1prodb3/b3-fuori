@@ -273,6 +273,8 @@ async function parti() {
   } catch (e) { stato('Non riesco a leggere il loop: ' + e.message); return; }
 
   latPlay = await ritardoStabile();
+  durataLoopPlay = buffer.duration; bpmPlay = bpm; clickPlay = click;
+  avviaControlli();
   giraPlay = localStorage.getItem('b3fuori-gira') === '1';
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   // (14/12 sera) se l'anteprima e' girata, il file si registra gia' girato (da una tela),
@@ -324,7 +326,87 @@ function fermaTela() {
   tela = null;
 }
 
+// ---------- (14/12) controlli durante la ripresa: faccia, luce, verso, lunghezza ----------
+// Ogni mezzo secondo guarda l'anteprima dal vivo (non il file): riconoscimento della faccia di MediaPipe
+// (gli stessi file del Mac, dentro l'app, quindi anche senza campo) e quanta luce c'e'.
+let rileva = null, rilevaInCorso = null, misure = null, timerControlli = null;
+let durataLoopPlay = 0, bpmPlay = 0, clickPlay = 0, esitoControlli = null;
+function preparaFaccia() {
+  if (rileva || rilevaInCorso) return rilevaInCorso;
+  rilevaInCorso = (async () => {
+    try {
+      const { FilesetResolver, FaceDetector } = await import('./mp/vision_bundle.mjs');
+      const fs = await FilesetResolver.forVisionTasks(new URL('mp', location.href).href);
+      rileva = await FaceDetector.createFromOptions(fs, {
+        baseOptions: { modelAssetPath: new URL('mp/blaze_face_short_range.tflite', location.href).href, delegate: 'CPU' },
+        runningMode: 'VIDEO', minDetectionConfidence: 0.5 });
+    } catch (e) { rileva = null; console.warn('faccia', e); }
+    return rileva;
+  })();
+  return rilevaInCorso;
+}
+const piccola = document.createElement('canvas'); piccola.width = 64; piccola.height = 36;
+function luminosita(g, x, y, w, h) {
+  const d = g.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data; let t = 0;
+  for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+  return t / (d.length / 4) / 255;
+}
+function avviaControlli() {
+  misure = { campioni: 0, conFaccia: 0, larghezze: [], luce: [], luceFaccia: [] };
+  preparaFaccia();
+  clearInterval(timerControlli);
+  timerControlli = setInterval(() => {
+    const v = $('specchio');
+    if (!v.videoWidth) return;
+    const g = piccola.getContext('2d', { willReadFrequently: true });
+    g.drawImage(v, 0, 0, 64, 36);
+    misure.luce.push(luminosita(g, 0, 0, 64, 36));
+    if (!rileva) return;
+    try {
+      const det = rileva.detectForVideo(v, performance.now()).detections;
+      misure.campioni++;
+      if (det.length) {
+        const b = det.map(d => d.boundingBox).sort((a, c) => c.width * c.height - a.width * a.height)[0];
+        misure.conFaccia++; misure.larghezze.push(b.width / v.videoWidth);
+        const k = 64 / v.videoWidth;
+        misure.luceFaccia.push(luminosita(g, Math.round(b.originX * k), Math.round(b.originY * k), Math.round(b.width * k), Math.round(b.height * k)));
+      }
+    } catch (e) { console.warn(e); }
+  }, 500);
+}
+const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const mediana = a => a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0;
+function chiudiControlli() {
+  clearInterval(timerControlli); timerControlli = null;
+  if (!misure) return;
+  const v = $('specchio'), campioniFatti = misure.campioni;
+  esitoControlli = T.valutaRipresa({
+    larg: v.videoWidth, alt: v.videoHeight, campioni: misure.campioni, conFaccia: misure.conFaccia,
+    largFaccia: mediana(misure.larghezze), luce: media(misure.luce), luceFaccia: media(misure.luceFaccia),
+    durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay,
+    lat: latPlay, audio: dest.stream.getAudioTracks().length > 0 });
+  if (!rileva || !campioniFatti) {   // il riconoscimento non e' partito: non dire «rosso» per colpa sua
+    const f = esitoControlli.find(x => x.chiave === 'faccia');
+    f.esito = 'attenzione'; f.testo = 'Controllo della faccia non disponibile: guardala tu';
+  }
+  misure = null;
+}
+function mostraControlli() {
+  const ul = $('controlli'); ul.innerHTML = '';
+  if (!esitoControlli) return;
+  const rossi = esitoControlli.filter(x => x.esito === 'no').length;
+  const titolo = document.createElement('li'); titolo.className = 'titolo';
+  titolo.textContent = rossi ? `✗ ${rossi === 1 ? 'Un problema' : rossi + ' problemi'}: meglio rifarla` : '✓ Ripresa utilizzabile';
+  ul.appendChild(titolo);
+  for (const x of esitoControlli) {
+    const li = document.createElement('li'); li.className = x.esito;
+    li.textContent = (x.esito === 'si' ? '✓ ' : x.esito === 'attenzione' ? '⚠︎ ' : '✗ ') + x.testo;
+    ul.appendChild(li);
+  }
+}
+
 function ferma() {
+  if (recorder) chiudiControlli();
   sorgenti.forEach(s => { try { s.stop(); } catch (e) {} }); sorgenti = [];
   cancelAnimationFrame(animazione); $('conta').textContent = '';
   if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -338,7 +420,7 @@ function finito() {
   const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay && fileGiratoDopo);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
-  mostraAnteprima();
+  mostraAnteprima(); mostraControlli();
   stato('Riguardala: se va bene «Salva», se no «Scarta».');
 }
 
@@ -389,7 +471,7 @@ if ('serviceWorker' in navigator) {
 // la fotocamera NON si accende toccando «+ File» o il menu dei loop: su iPhone il permesso della fotocamera e la scelta
 // del file insieme si disturbano
 function primo(e) {
-  sbloccaAudio();
+  sbloccaAudio(); preparaFaccia();
   const t = e && e.target;
   if (!flusso && !(t && t.closest && t.closest('#aggiungi, #file, #loop'))) accendiCamera();
 }

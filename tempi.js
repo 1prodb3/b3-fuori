@@ -32,5 +32,30 @@
   // outputLatency molto basso = suono dall'altoparlante (o cuffie collegate dopo aver aperto la pagina)
   function forseAltoparlante(latS) { return typeof latS === 'number' && latS < 0.05; }
 
-  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante };
+  // (14/12) controlli dopo lo Stop, per non tornare a casa con video inutilizzabili.
+  // d: larg, alt (video) · campioni, conFaccia (fotogrammi controllati / con faccia) · largFaccia (mediana, 0-1)
+  //    luce, luceFaccia (0-1) · durataDopoLoop, durataLoop (s) · lat (s) · audio (bool)
+  function valutaRipresa(d) {
+    const r = [];
+    const voce = (chiave, esito, testo) => r.push({ chiave, esito, testo });
+    const quota = d.campioni ? d.conFaccia / d.campioni : 0;
+    if (quota < 0.8) voce('faccia', 'no', `Faccia trovata solo nel ${Math.round(quota * 100)}% del video`);
+    else if (d.largFaccia < 0.1) voce('faccia', 'no', 'Faccia troppo piccola: avvicina il telefono');
+    else voce('faccia', 'si', `Faccia trovata (${Math.round(quota * 100)}%)`);
+    if (d.larg > d.alt) voce('orizzontale', 'si', 'Orizzontale');
+    else voce('orizzontale', 'no', 'Il video è verticale: gira il telefono');
+    if (d.luce < 0.18) voce('luce', 'no', 'Troppo buio');
+    else if (d.luceFaccia < 0.25 && d.luceFaccia < d.luce * 0.6) voce('luce', 'attenzione', 'Controluce: la faccia è scura');
+    else voce('luce', 'si', 'Luce');
+    if (d.durataDopoLoop >= d.durataLoop) voce('lunghezza', 'si', 'Un giro intero del loop');
+    else voce('lunghezza', 'no', `Loop non finito (${Math.max(0, d.durataDopoLoop).toFixed(0)} s su ${d.durataLoop.toFixed(0)})`);
+    if (!(d.lat > 0)) voce('cuffie', 'no', 'Ritardo delle cuffie non letto');
+    else if (forseAltoparlante(d.lat)) voce('cuffie', 'attenzione', `Altoparlante? (${Math.round(d.lat * 1000)} ms): se avevi le cuffie, rifalla`);
+    else voce('cuffie', 'si', `Cuffie (${Math.round(d.lat * 1000)} ms)`);
+    if (d.audio) voce('audio', 'si', 'Riferimento per la sincronia');
+    else voce('audio', 'no', "Manca l'audio di riferimento");
+    return r;
+  }
+
+  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante, valutaRipresa };
 })();

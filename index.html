@@ -67,11 +67,14 @@
   #dbxCollega input { width:100%; font-size:18px; padding:10px; border-radius:10px; border:0; background:var(--grafite); color:var(--panna); margin:8px 0; }
   #dbxStato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; }
   #file { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+  #controlli { list-style:none; padding:0; margin:8px 0 0; font-size:15px; line-height:1.5; }
+  #controlli .no { color:#E2685C; font-weight:600; } #controlli .attenzione { color:#E8C46A; } #controlli .si { color:#B9C9A8; }
+  #controlli .titolo { color:var(--panna); font-weight:700; }
 </style>
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v17</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v18</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
@@ -100,6 +103,7 @@
     <button id="play">● Play</button>
     <div id="rivedi" style="display:none;margin-top:10px">
       <video id="anteprima" playsinline controls style="transform:none"></video>
+      <ul id="controlli"></ul>
       <div class="riga2" style="margin-top:8px">
         <button id="scarta">Scarta</button>
         <button id="salva" style="display:block;margin-top:0">Salva</button>
