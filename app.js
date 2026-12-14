@@ -264,7 +264,10 @@ async function parti() {
   latPlay = await ritardoStabile();
   giraPlay = localStorage.getItem('b3fuori-gira') === '1';
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
-  const tutto = new MediaStream([...flusso.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+  // (14/12 sera) se l'anteprima e' girata, il file si registra gia' girato (da una tela),
+  // cosi' esce giusto anche nel Rullino; se la tela non si puo' usare resta gira=1 nel nome
+  const video = giraPlay ? (tracceGirate() || (fileGiratoDopo = true, flusso.getVideoTracks())) : flusso.getVideoTracks();
+  const tutto = new MediaStream([...video, ...dest.stream.getAudioTracks()]);
   pezzi = []; fileFatto = null; chiudiAnteprima();
   recorder = new MediaRecorder(tutto, tipo ? { mimeType: tipo, videoBitsPerSecond: 8000000 } : undefined);
   recorder.ondataavailable = e => { if (e.data && e.data.size) pezzi.push(e.data); };
@@ -290,17 +293,37 @@ async function parti() {
   conta();
 }
 
+// ---------- registrazione girata: la fotocamera ridisegnata allo specchio su una tela ----------
+let tela = null, disegno = null, fileGiratoDopo = false;
+function tracceGirate() {
+  fileGiratoDopo = false;
+  const v = $('specchio');
+  if (!v.videoWidth || !HTMLCanvasElement.prototype.captureStream) return null;
+  tela = document.createElement('canvas');
+  tela.width = v.videoWidth; tela.height = v.videoHeight;
+  const g = tela.getContext('2d');
+  g.setTransform(-1, 0, 0, 1, tela.width, 0);
+  const passo = () => { g.drawImage(v, 0, 0, tela.width, tela.height); disegno = requestAnimationFrame(passo); };
+  passo();
+  return tela.captureStream(30).getVideoTracks();
+}
+function fermaTela() {
+  cancelAnimationFrame(disegno); disegno = null;
+  tela = null;
+}
+
 function ferma() {
   sorgenti.forEach(s => { try { s.stop(); } catch (e) {} }); sorgenti = [];
   cancelAnimationFrame(animazione); $('conta').textContent = '';
   if (recorder && recorder.state !== 'inactive') recorder.stop();
+  fermaTela();
   $('play').textContent = '● Play'; $('play').classList.remove('ferma');
 }
 
 function finito() {
   const tipo = recorder.mimeType || 'video/mp4';
   const ext = tipo.includes('webm') ? 'webm' : 'mp4';
-  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay);
+  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay && fileGiratoDopo);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
   mostraAnteprima();
@@ -312,7 +335,7 @@ let urlAnteprima = null;
 function mostraAnteprima() {
   urlAnteprima = URL.createObjectURL(fileFatto);
   $('anteprima').src = urlAnteprima; $('rivedi').style.display = 'block';
-  $('anteprima').style.transform = giraPlay ? 'scaleX(-1)' : 'none';   // come la vedevi dal vivo
+  $('anteprima').style.transform = (giraPlay && fileGiratoDopo) ? 'scaleX(-1)' : 'none';   // il file e' gia' girato
   $('rivedi').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function chiudiAnteprima() {
