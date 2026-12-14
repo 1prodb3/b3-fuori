@@ -227,6 +227,11 @@ $('ascolta').onclick = async () => {
 };
 $('loop').addEventListener('change', fermaAscolto);
 
+// (14/12) ⇆ gira solo l'anteprima dal vivo (non il file); la scelta resta ricordata
+function giraAnteprima() { $('specchio').style.transform = localStorage.getItem('b3fuori-gira') === '1' ? 'scaleX(-1)' : 'none'; }
+$('gira').onclick = () => { localStorage.setItem('b3fuori-gira', localStorage.getItem('b3fuori-gira') === '1' ? '0' : '1'); giraAnteprima(); };
+giraAnteprima();
+
 // ---------- fotocamera (solo video, orizzontale) ----------
 async function accendiCamera() {
   if (flusso) flusso.getTracks().forEach(t => t.stop());
@@ -234,7 +239,7 @@ async function accendiCamera() {
     flusso = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: $('camera').value, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     $('specchio').srcObject = flusso;
-    $('specchio').style.transform = 'none';   // (14/12) Giuseppe: non specchiato, come lo vedono gli altri
+    giraAnteprima();
   } catch (e) { stato('Fotocamera non disponibile: ' + e.message); }
 }
 

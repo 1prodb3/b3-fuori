@@ -24,7 +24,8 @@
   @media (orientation: landscape) { .griglia { grid-template-columns: 1.4fr 1fr; } }
   .scheda { background:var(--grafite); border-radius:14px; padding:12px; }
   video { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; object-fit:cover; display:block; }
-  #specchio { transform: scaleX(-1); }
+  .scheda { position:relative; }
+  #gira { position:absolute; top:20px; right:20px; width:auto; padding:8px 12px; background:rgba(30,28,27,.7); font-size:18px; }
   label { display:block; font-size:13px; color:var(--sabbia); margin:8px 0 4px; }
   input[type=number], select { width:100%; font-size:18px; padding:10px; border-radius:10px; border:0; background:var(--fondo); color:var(--panna); }
   .riga2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -70,13 +71,14 @@
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v13</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v14</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
 <div class="griglia">
   <div class="scheda">
     <video id="specchio" playsinline muted autoplay></video>
+    <button id="gira" title="Gira l'anteprima">⇆</button>
     <div id="conta"></div>
   </div>
   <div class="scheda">
