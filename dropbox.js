@@ -65,12 +65,13 @@
     while (j.has_more) { j = await api(chiave, 'files/list_folder/continue', { cursor: j.cursor }); voci = voci.concat(j.entries); }
     return ordina(voci);
   }
+  async function link(chiave, percorso) { return (await api(chiave, 'files/get_temporary_link', { path: percorso })).link; }
   async function scarica(chiave, percorso) {
-    const { link } = await api(chiave, 'files/get_temporary_link', { path: percorso });
-    const r = await fetch(link); if (!r.ok) throw new Error('download ' + r.status);
+    const l = await link(chiave, percorso);
+    const r = await fetch(l); if (!r.ok) throw new Error('download ' + r.status);
     return r.arrayBuffer();
   }
 
   globalThis.DropboxB3 = { nuovoVerificatore, sfida, urlAccesso, eAudio, ordina, sopra,
-    collegato, scollega, iniziaAccesso, completaAccesso, elenca, scarica };
+    collegato, scollega, iniziaAccesso, completaAccesso, elenca, link, scarica };
 })();

@@ -135,13 +135,35 @@ async function dbxApri(percorso) {
   $('dbxPercorso').textContent = 'Dropbox' + (percorso ? ' › ' + percorso.split('/').filter(Boolean).slice(-2).join(' › ') : '');
   for (const v of voci) {
     const d = document.createElement('div');
-    d.textContent = v.name; d.className = v['.tag'] === 'folder' ? 'cartella' : 'audio';
-    d.onclick = () => v['.tag'] === 'folder' ? dbxApri(v.path_lower) : dbxScarica(v);
+    d.className = v['.tag'] === 'folder' ? 'cartella' : 'audio';
+    const n = document.createElement('span'); n.textContent = v.name; n.className = 'nome'; d.appendChild(n);
+    if (v['.tag'] === 'folder') d.onclick = () => dbxApri(v.path_lower);
+    else {
+      n.onclick = () => dbxScarica(v);
+      const p = document.createElement('button'); p.className = 'prova'; p.textContent = '▶︎';
+      p.onclick = ev => { ev.stopPropagation(); dbxProva(v, p); };
+      d.appendChild(p);
+    }
     $('dbxLista').appendChild(d);
   }
-  dbxStato(voci.length ? 'Tocca una cartella per entrare, un loop per scaricarlo.' : 'Qui non ci sono loop audio.');
+  dbxStato(voci.length ? '▶︎ per sentire un loop, il nome per sceglierlo e scaricarlo.' : 'Qui non ci sono loop audio.');
 }
+// (14/12) «▶︎» accanto a un loop: lo fa sentire (in streaming) senza sceglierlo
+const sentire = new Audio(); sentire.loop = true; let provaBottone = null;
+function dbxFermaProva() { sentire.pause(); if (provaBottone) provaBottone.textContent = '▶︎'; provaBottone = null; }
+async function dbxProva(v, bottone) {
+  if (provaBottone === bottone) { dbxFermaProva(); return; }
+  dbxFermaProva(); provaBottone = bottone; bottone.textContent = '…';
+  try {
+    sentire.src = await D.link(DROPBOX_CHIAVE, v.path_lower);
+    await sentire.play(); if (provaBottone === bottone) bottone.textContent = '■';
+  } catch (e) { bottone.textContent = '▶︎'; provaBottone = null; dbxStato('Non riesco a farlo sentire: ' + e.message); }
+}
+$('dbxChiudi').addEventListener('click', dbxFermaProva);
+$('dbxSu').addEventListener('click', dbxFermaProva);
+
 async function dbxScarica(v) {
+  dbxFermaProva();
   dbxStato('Scarico ' + v.name + '…');
   try {
     await salvaLoop(v.name, await D.scarica(DROPBOX_CHIAVE, v.path_lower));
@@ -212,7 +234,7 @@ async function accendiCamera() {
     flusso = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: $('camera').value, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     $('specchio').srcObject = flusso;
-    $('specchio').style.transform = $('camera').value === 'user' ? 'scaleX(-1)' : 'none';
+    $('specchio').style.transform = 'none';   // (14/12) Giuseppe: non specchiato, come lo vedono gli altri
   } catch (e) { stato('Fotocamera non disponibile: ' + e.message); }
 }
 

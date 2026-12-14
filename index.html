@@ -56,7 +56,9 @@
   #dbx .barra button { width:auto; padding:10px 14px; }
   #dbxPercorso { flex:1; color:var(--sabbia); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #dbxLista { flex:1; overflow-y:auto; margin-top:10px; -webkit-overflow-scrolling:touch; }
-  #dbxLista div { padding:14px 10px; border-bottom:1px solid var(--grafite); }
+  #dbxLista div { padding:6px 10px; border-bottom:1px solid var(--grafite); display:flex; align-items:center; gap:10px; min-height:52px; }
+  #dbxLista .nome { flex:1; padding:8px 0; }
+  #dbxLista button.prova { width:52px; flex:none; padding:10px 0; background:var(--grafite); font-size:18px; }
   #dbxLista div.cartella::before { content:"▸ "; color:var(--sabbia); }
   #dbxLista div.audio::before { content:"♪ "; color:var(--rosso); }
   a.pulsante { display:block; text-align:center; text-decoration:none; font-size:17px; border-radius:12px; padding:12px; background:var(--rosso); color:#fff; margin:12px 0; }
@@ -68,7 +70,7 @@
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v12</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v13</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
