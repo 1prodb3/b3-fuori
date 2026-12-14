@@ -104,19 +104,24 @@ function dbxMostraCollega(si) { $('dbxCollega').style.display = si ? 'block' : '
 $('dadropbox').onclick = async () => {
   if (!DROPBOX_CHIAVE) { stato('Manca ancora la chiave dell\'app Dropbox: la mette Claude.'); return; }
   $('dbx').classList.add('aperto');
-  if (!D.collegato()) { dbxMostraCollega(true); dbxStato(''); return; }
+  if (!D.collegato()) { dbxMostraCollega(true); dbxStato(''); await dbxPreparaLink(); return; }
   dbxMostraCollega(false); await dbxApri(dbxQui);
 };
 $('dbxChiudi').onclick = () => $('dbx').classList.remove('aperto');
 $('dbxSu').onclick = () => { if (D.collegato()) dbxApri(D.sopra(dbxQui)); };
-$('dbxApri').onclick = async () => { window.open(await D.iniziaAccesso(DROPBOX_CHIAVE), '_blank'); };
+// (14/12) l'indirizzo si prepara PRIMA del tocco: iPhone blocca le pagine aperte dopo un'attesa
+async function dbxPreparaLink() {
+  const a = $('dbxApri'); a.classList.add('attesa'); a.removeAttribute('href');
+  a.href = await D.iniziaAccesso(DROPBOX_CHIAVE); a.classList.remove('attesa');
+}
+$('dbxApri').onclick = () => dbxStato('Dopo «Consenti», copia il codice e torna qui.');
 $('dbxConferma').onclick = async () => {
   const c = $('dbxCodice').value; if (!c.trim()) { dbxStato('Incolla prima il codice.'); return; }
   dbxStato('Collego…');
   try { await D.completaAccesso(DROPBOX_CHIAVE, c); $('dbxCodice').value = ''; dbxMostraCollega(false); await dbxApri(dbxQui); }
-  catch (e) { dbxStato('Non riesco a collegarmi (' + e.message + '). Riprova dal passo 1: il codice vale una volta sola.'); }
+  catch (e) { dbxStato('Non riesco a collegarmi (' + e.message + '). Riprova dal passo 1: il codice vale una volta sola.'); await dbxPreparaLink(); }
 };
-$('dbxScollega').onclick = () => { D.scollega(); dbxMostraCollega(true); dbxStato('Dropbox scollegato.'); };
+$('dbxScollega').onclick = async () => { D.scollega(); dbxMostraCollega(true); dbxStato('Dropbox scollegato.'); await dbxPreparaLink(); };
 async function dbxApri(percorso) {
   dbxStato('Carico…'); $('dbxLista').innerHTML = '';
   let voci;

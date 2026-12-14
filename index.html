@@ -34,10 +34,21 @@
   #salva { margin-top:10px; background:var(--panna); color:var(--fondo); font-weight:600; display:none; }
   #conta { font-size:44px; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; min-height:56px; }
   #stato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; white-space:pre-wrap; }
-  .loop { display:flex; gap:8px; align-items:center; }
-  .loop select { flex:1; }
-  .loop button { width:auto; padding:10px 14px; }
-  #dbx { position:fixed; inset:0; background:rgba(30,28,27,.97); z-index:10; display:none; flex-direction:column;
+  .loop { display:grid; grid-template-columns: 1.3fr 1fr 1fr; gap:8px; margin-top:8px; }
+  .loop button { padding:10px 6px; font-size:15px; }
+  /* (14/12) in orizzontale: video piu' basso, comandi compatti e scorrevoli */
+  @media (orientation: landscape) {
+    body { padding-top: max(8px, env(safe-area-inset-top)); }
+    .testa { margin-bottom:6px; }
+    .griglia { align-items:start; }
+    video { aspect-ratio:auto; height: min(62vh, 360px); }
+    #conta { font-size:32px; min-height:40px; }
+    .scheda + .scheda { max-height: calc(100vh - 60px); overflow-y:auto; -webkit-overflow-scrolling:touch; }
+    label { margin:6px 0 3px; }
+    input[type=number], select { font-size:16px; padding:8px; }
+    #play { padding:12px; font-size:20px; margin-top:8px; }
+  }
+  #dbx { position:fixed; inset:0; background:#1E1C1B; z-index:10; display:none; flex-direction:column;
          padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   #dbx.aperto { display:flex; }
   #dbx .barra { display:flex; gap:8px; align-items:center; }
@@ -47,6 +58,8 @@
   #dbxLista div { padding:14px 10px; border-bottom:1px solid var(--grafite); }
   #dbxLista div.cartella::before { content:"▸ "; color:var(--sabbia); }
   #dbxLista div.audio::before { content:"♪ "; color:var(--rosso); }
+  a.pulsante { display:block; text-align:center; text-decoration:none; font-size:17px; border-radius:12px; padding:12px; background:var(--rosso); color:#fff; margin:12px 0; }
+  a.pulsante.attesa { opacity:.4; pointer-events:none; }
   #dbxCollega input { width:100%; font-size:18px; padding:10px; border-radius:10px; border:0; background:var(--grafite); color:var(--panna); margin:8px 0; }
   #dbxStato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; }
   #file { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
@@ -54,7 +67,7 @@
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v9</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v10</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
@@ -65,8 +78,8 @@
   </div>
   <div class="scheda">
     <label>Loop</label>
+    <select id="loop"><option value="">— scegli un loop —</option></select>
     <div class="loop">
-      <select id="loop"><option value="">— scegli un loop —</option></select>
       <button id="dadropbox">Da Dropbox</button>
       <button id="aggiungi">+ File</button>
       <button id="togli">Togli</button>
@@ -92,7 +105,7 @@
   </div>
   <div id="dbxCollega" style="display:none">
     <p>Collega il tuo Dropbox (una volta sola, solo lettura):</p>
-    <button id="dbxApri">1 · Apri Dropbox e premi «Consenti»</button>
+    <a id="dbxApri" class="pulsante" target="_blank" rel="noopener">1 · Apri Dropbox e premi «Consenti»</a>
     <p style="font-size:14px;color:#D3C3AA">Dropbox ti mostra un codice: copialo e incollalo qui sotto.</p>
     <input id="dbxCodice" placeholder="Incolla qui il codice" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="dbxConferma">2 · Collega</button>
