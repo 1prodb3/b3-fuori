@@ -280,7 +280,10 @@ async function parti() {
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   // (14/12 sera) se l'anteprima e' girata, il file si registra gia' girato (da una tela),
   // cosi' esce giusto anche nel Rullino; se la tela non si puo' usare resta gira=1 nel nome
-  const video = giraPlay ? (tracceGirate() || (fileGiratoDopo = true, flusso.getVideoTracks())) : flusso.getVideoTracks();
+  // (15/12) fotocamera diretta, senza ridisegnarla (la tela perdeva fotogrammi): se l'anteprima e' girata,
+  // il file resta com'e' e nel nome va gira=1 → il Mac lo raddrizza; l'anteprima nell'app lo mostra gia' giusto
+  fileGiratoDopo = giraPlay;
+  const video = flusso.getVideoTracks();
   const tutto = new MediaStream([...video, ...dest.stream.getAudioTracks()]);
   pezzi = []; fileFatto = null; chiudiAnteprima();
   recorder = new MediaRecorder(tutto, tipo ? { mimeType: tipo, videoBitsPerSecond: 8000000 } : undefined);
@@ -343,7 +346,7 @@ function fermaTela() {
 // ---------- (14/12) controlli durante la ripresa: faccia, luce, verso, lunghezza ----------
 // Ogni mezzo secondo guarda l'anteprima dal vivo (non il file): riconoscimento della faccia di MediaPipe
 // (gli stessi file del Mac, dentro l'app, quindi anche senza campo) e quanta luce c'e'.
-let rileva = null, rilevaInCorso = null, misure = null, timerControlli = null;
+let rileva = null, rilevaInCorso = null;
 let durataLoopPlay = 0, bpmPlay = 0, clickPlay = 0, battutePlay = 16, esitoControlli = null;
 function preparaFaccia() {
   if (rileva || rilevaInCorso) return rilevaInCorso;
@@ -365,46 +368,62 @@ function luminosita(g, x, y, w, h) {
   for (let i = 0; i < d.length; i += 4) t += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
   return t / (d.length / 4) / 255;
 }
-function avviaControlli() {
-  misure = { campioni: 0, conFaccia: 0, larghezze: [], luce: [], luceFaccia: [] };
-  preparaFaccia();
-  clearInterval(timerControlli);
-  timerControlli = setInterval(() => {
-    const v = $('specchio');
-    if (!v.videoWidth) return;
-    const g = piccola.getContext('2d', { willReadFrequently: true });
-    g.drawImage(v, 0, 0, 64, 36);
-    misure.luce.push(luminosita(g, 0, 0, 64, 36));
-    if (!rileva) return;
-    try {
-      const det = rileva.detectForVideo(v, performance.now()).detections;
-      misure.campioni++;
-      if (det.length) {
-        const b = det.map(d => d.boundingBox).sort((a, c) => c.width * c.height - a.width * a.height)[0];
-        misure.conFaccia++; misure.larghezze.push(b.width / v.videoWidth);
-        const k = 64 / v.videoWidth;
-        misure.luceFaccia.push(luminosita(g, Math.round(b.originX * k), Math.round(b.originY * k), Math.round(b.width * k), Math.round(b.height * k)));
-      }
-    } catch (e) { console.warn(e); }
-  }, 500);
-}
-const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-const mediana = a => a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0;
+// (15/12) niente controlli DURANTE la ripresa: ogni controllo faceva saltare un fotogramma (buchi ogni 0,5 s).
+// Durante si prepara solo il riconoscimento; dopo lo Stop si guarda il FILE, fotogramma per fotogramma (1 al secondo).
+let datiStop = null;
+function avviaControlli() { esitoControlli = null; datiStop = null; preparaFaccia(); }
 function chiudiControlli() {
-  clearInterval(timerControlli); timerControlli = null;
-  if (!misure) return;
-  const v = $('specchio'), campioniFatti = misure.campioni;
-  esitoControlli = T.valutaRipresa({
-    larg: v.videoWidth, alt: v.videoHeight, campioni: misure.campioni, conFaccia: misure.conFaccia,
-    largFaccia: mediana(misure.larghezze), luce: media(misure.luce), luceFaccia: media(misure.luceFaccia),
-    durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay, battute: battutePlay,
-    lat: latPlay, audio: dest.stream.getAudioTracks().length > 0 });
-  if (!rileva || !campioniFatti) {   // il riconoscimento non e' partito: non dire «rosso» per colpa sua
+  datiStop = { durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay,
+               battute: battutePlay, lat: latPlay, audio: dest.stream.getAudioTracks().length > 0 };
+}
+const attendi = (el, ev) => new Promise(ok => el.addEventListener(ev, ok, { once: true }));
+async function analizzaFile(file) {
+  if (!datiStop) return;
+  const ul = $('controlli'); ul.innerHTML = '<li class="titolo">Controllo in corso…</li>';
+  const misure = { campioni: 0, conFaccia: 0, larghezze: [], luce: [], luceFaccia: [] };
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+  // Safari decodifica i fotogrammi solo se il video e' nella pagina: invisibile, fuori dallo schermo
+  v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:2px;height:2px;opacity:0;pointer-events:none';
+  document.body.appendChild(v);
+  const url = URL.createObjectURL(file); v.src = url; v.load();
+  let larg = 0, alt = 0;
+  try {
+    await Promise.race([attendi(v, 'loadeddata'), new Promise(ok => setTimeout(ok, 5000))]);
+    larg = v.videoWidth; alt = v.videoHeight;
+    let durata = v.duration;
+    if (!isFinite(durata)) durata = datiStop.durataDopoLoop + 1;
+    await preparaFaccia();
+    const g = piccola.getContext('2d', { willReadFrequently: true });
+    for (let t = 0.5; t < durata - 0.1; t += 1) {
+      v.currentTime = t;
+      await Promise.race([attendi(v, 'seeked'), new Promise(ok => setTimeout(ok, 1500))]);
+      if (!v.videoWidth) continue;
+      g.drawImage(v, 0, 0, 64, 36);
+      misure.luce.push(luminosita(g, 0, 0, 64, 36));
+      if (!rileva) continue;
+      try {
+        const det = rileva.detectForVideo(v, Math.round(performance.now())).detections;
+        misure.campioni++;
+        if (det.length) {
+          const b = det.map(d => d.boundingBox).sort((a, c) => c.width * c.height - a.width * a.height)[0];
+          misure.conFaccia++; misure.larghezze.push(b.width / v.videoWidth);
+          const k = 64 / v.videoWidth;
+          misure.luceFaccia.push(luminosita(g, Math.round(b.originX * k), Math.round(b.originY * k), Math.round(b.width * k), Math.round(b.height * k)));
+        }
+      } catch (e) { console.warn(e); }
+    }
+  } finally { v.removeAttribute('src'); v.remove(); URL.revokeObjectURL(url); }
+  if (!larg) { const sv = $('specchio'); larg = sv.videoWidth; alt = sv.videoHeight; }
+  esitoControlli = T.valutaRipresa({ ...datiStop, larg, alt, campioni: misure.campioni, conFaccia: misure.conFaccia,
+    largFaccia: mediana(misure.larghezze), luce: media(misure.luce), luceFaccia: media(misure.luceFaccia) });
+  if (!rileva || !misure.campioni) {   // il riconoscimento non e' partito: non dire «rosso» per colpa sua
     const f = esitoControlli.find(x => x.chiave === 'faccia');
     f.esito = 'attenzione'; f.testo = 'Controllo della faccia non disponibile: guardala tu';
   }
-  misure = null;
+  if (fileFatto === file) mostraControlli();
 }
+const media = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const mediana = a => a.length ? [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] : 0;
 function mostraControlli() {
   const ul = $('controlli'); ul.innerHTML = '';
   if (!esitoControlli) return;
@@ -434,7 +453,7 @@ function finito() {
   const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay && fileGiratoDopo);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
-  mostraAnteprima(); mostraControlli();
+  mostraAnteprima(); analizzaFile(fileFatto);
   stato('Riguardala: se va bene «Salva», se no «Scarta».');
 }
 
