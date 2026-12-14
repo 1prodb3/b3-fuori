@@ -9,7 +9,7 @@ let t0 = 0, latPlay = 0, giraPlay = false, inizioReg = null, fileFatto = null, a
 // ---------- impostazioni ricordate ----------
 const imp = JSON.parse(localStorage.getItem('b3fuori') || '{}');
 $('bpm').value = imp.bpm || 130;
-$('click').value = imp.click ?? 4;
+$('click').value = String([0, 1, 2].includes(imp.click) ? imp.click : 1);
 $('camera').value = imp.camera || 'user';
 function salvaImp() {
   localStorage.setItem('b3fuori', JSON.stringify({ bpm: +$('bpm').value, click: +$('click').value,
@@ -200,6 +200,17 @@ async function ritardoStabile() {
   for (let i = 0; i < 15; i++) { if ((ctx.outputLatency || 0) > 0) break; await new Promise(ok => setTimeout(ok, 100)); }
   return ctx.outputLatency || 0;
 }
+// (14/12) un tic breve che finisce SOLO nel video (non nelle cuffie), 0,25 s prima del primo click / del loop:
+// il Mac lo usa come punto fisso anche quando i click sono 0 o il loop parte piano
+function segnoNelFile(t) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = 3000;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.8, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  o.connect(g); g.connect(dest);
+  o.start(t); o.stop(t + 0.04); sorgenti.push(o);
+}
 function suonaClick(t, forte) {
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = forte ? 1500 : 1000;
@@ -279,6 +290,7 @@ async function parti() {
   // click e loop partono mezzo secondo dopo l'inizio della registrazione
   t0 = ctx.currentTime + 0.5;
   for (const c of T.clickDaSuonare(t0, bpm, click)) suonaClick(c.t, c.forte);
+  segnoNelFile(t0 - 0.25);   // (14/12) solo nel file, non in cuffia: per il Mac, anche con 0 click
   const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true;
   s.connect(ctx.destination); s.connect(dest);
   s.start(T.inizioLoop(t0, bpm, click)); sorgenti.push(s);
