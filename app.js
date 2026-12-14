@@ -46,18 +46,27 @@ async function elencoLoop() {
 }
 $('aggiungi').onclick = () => $('file').click();
 $('file').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
+  const f = e.target.files && e.target.files[0];
+  if (!f) { stato('Nessun file arrivato dalla scelta (riprova).'); return; }
+  stato('File scelto: ' + f.name + ' (' + Math.round(f.size / 1024) + ' KB). Lo leggo…');
+  let dati;
+  try { dati = await leggiFile(f); }
+  catch (err) { stato('Non riesco a leggere ' + f.name + ' (' + (err.name || err) + '). Se è su Dropbox, aprilo prima nell\'app Dropbox e scegli «Rendi disponibile offline».'); e.target.value = ''; return; }
+  if (!dati || !dati.byteLength) { stato('Il file ' + f.name + ' risulta vuoto: probabilmente non è ancora scaricato sul telefono.'); e.target.value = ''; return; }
   try {
-    const dati = await f.arrayBuffer();
-    if (!dati.byteLength) throw new Error('vuoto');
     await tx('readwrite', s => s.put({ nome: f.name, dati, data: Date.now() }));
-    imp.loop = f.name; await elencoLoop(); $('loop').value = f.name; salvaImp();
-    stato('Loop salvato nel telefono: ' + f.name);
-  } catch (err) {
-    stato('Non riesco a leggere questo file. Se è su Dropbox, scaricalo prima sul telefono (disponibile offline).');
-  }
+  } catch (err) { stato('Letto, ma non riesco a salvarlo nel telefono (' + (err && err.name || err) + ').'); e.target.value = ''; return; }
+  imp.loop = f.name;
+  try { await elencoLoop(); } catch (err) { stato('Salvato, ma non riesco a mostrare l\'elenco (' + (err && err.name || err) + ').'); }
+  $('loop').value = f.name; salvaImp();
+  stato('Loop salvato nel telefono: ' + f.name);
   e.target.value = '';
 };
+// legge il file: prima il modo moderno, se non va il vecchio FileReader (piu' tollerante con i file di Dropbox/iCloud)
+function leggiFile(f) {
+  const vecchio = () => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsArrayBuffer(f); });
+  return f.arrayBuffer ? f.arrayBuffer().catch(vecchio) : vecchio();
+}
 
 // ---------- audio e ritardo delle cuffie ----------
 function preparaAudio() {
