@@ -44,7 +44,14 @@ async function elencoLoop() {
   for (const l of tutti.slice(0, 5)) { const o = document.createElement('option'); o.value = o.textContent = l.nome; sel.appendChild(o); }
   if (imp.loop && tutti.some(l => l.nome === imp.loop)) sel.value = imp.loop;
 }
-$('aggiungi').onclick = () => $('file').click();
+// (14/12) prima di scegliere il file si spegne la fotocamera: con la fotocamera accesa, mentre Dropbox scarica il file
+// iOS puo' chiudere e riaprire l'app per mancanza di memoria, e il file si perde
+$('aggiungi').onclick = () => {
+  if (flusso) { flusso.getTracks().forEach(t => t.stop()); flusso = null; $('specchio').srcObject = null; }
+  sessionStorage.setItem('b3fuori-scelta', String(Date.now())); localStorage.setItem('b3fuori-scelta', String(Date.now()));
+  stato('Scegli il loop… (la fotocamera si riaccende dopo)');
+  $('file').click();
+};
 $('file').onchange = async e => {
   const f = e.target.files && e.target.files[0];
   if (!f) { stato('Nessun file arrivato dalla scelta (riprova).'); return; }
@@ -53,6 +60,8 @@ $('file').onchange = async e => {
   try { dati = await leggiFile(f); }
   catch (err) { stato('Non riesco a leggere ' + f.name + ' (' + (err.name || err) + '). Se è su Dropbox, aprilo prima nell\'app Dropbox e scegli «Rendi disponibile offline».'); e.target.value = ''; return; }
   if (!dati || !dati.byteLength) { stato('Il file ' + f.name + ' risulta vuoto: probabilmente non è ancora scaricato sul telefono.'); e.target.value = ''; return; }
+  try { sbloccaAudio(); await ctx.decodeAudioData(dati.slice(0)); }
+  catch (err) { stato(f.name + ' non sembra un file audio che iPhone sa leggere (mp3, wav, m4a, aif).'); e.target.value = ''; accendiCamera(); return; }
   try {
     await tx('readwrite', s => s.put({ nome: f.name, dati, data: Date.now() }));
   } catch (err) { stato('Letto, ma non riesco a salvarlo nel telefono (' + (err && err.name || err) + ').'); e.target.value = ''; return; }
@@ -61,6 +70,8 @@ $('file').onchange = async e => {
   $('loop').value = f.name; salvaImp();
   stato('Loop salvato nel telefono: ' + f.name);
   e.target.value = '';
+  sessionStorage.removeItem('b3fuori-scelta'); localStorage.removeItem('b3fuori-scelta');
+  accendiCamera();
 };
 // legge il file: prima il modo moderno, se non va il vecchio FileReader (piu' tollerante con i file di Dropbox/iCloud)
 function leggiFile(f) {
@@ -199,6 +210,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && rec
 
 // ---------- avvio ----------
 elencoLoop();
+{ const t = +sessionStorage.getItem('b3fuori-scelta') || +localStorage.getItem('b3fuori-scelta') || 0;
+  if (t && Date.now() - t < 5 * 60 * 1000) stato('L\'app si è riavviata mentre sceglievi il file (iPhone l\'ha chiusa). Riprova: se succede ancora, copia prima il loop in «Sul mio iPhone» dall\'app File.');
+  localStorage.removeItem('b3fuori-scelta'); sessionStorage.removeItem('b3fuori-scelta'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // (14/12) l'audio si sblocca al tocco "finito" (touchend/click): touchstart su iOS recente non basta
 // la fotocamera NON si accende toccando «+ File» o il menu dei loop: su iPhone il permesso della fotocamera e la scelta
