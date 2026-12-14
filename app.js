@@ -319,7 +319,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update());
   // quando arriva una versione nuova, la pagina si ricarica da sola (mai durante una ripresa)
   let ricaricata = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ricaricata && !recorder) { ricaricata = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ricaricata && !recorder && !fileFatto) { ricaricata = true; location.reload(); } });
 }
 // (14/12) l'audio si sblocca al tocco "finito" (touchend/click): touchstart su iOS recente non basta
 // la fotocamera NON si accende toccando «+ File» o il menu dei loop: su iPhone il permesso della fotocamera e la scelta
