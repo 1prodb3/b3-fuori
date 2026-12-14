@@ -4,7 +4,7 @@
 const $ = id => document.getElementById(id);
 const T = globalThis.Tempi;
 let ctx = null, dest = null, flusso = null, recorder = null, pezzi = [], sorgenti = [];
-let t0 = 0, latPlay = 0, inizioReg = null, fileFatto = null, animazione = null;
+let t0 = 0, latPlay = 0, giraPlay = false, inizioReg = null, fileFatto = null, animazione = null;
 
 // ---------- impostazioni ricordate ----------
 const imp = JSON.parse(localStorage.getItem('b3fuori') || '{}');
@@ -262,6 +262,7 @@ async function parti() {
   } catch (e) { stato('Non riesco a leggere il loop: ' + e.message); return; }
 
   latPlay = await ritardoStabile();
+  giraPlay = localStorage.getItem('b3fuori-gira') === '1';
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   const tutto = new MediaStream([...flusso.getVideoTracks(), ...dest.stream.getAudioTracks()]);
   pezzi = []; fileFatto = null; chiudiAnteprima();
@@ -299,7 +300,7 @@ function ferma() {
 function finito() {
   const tipo = recorder.mimeType || 'video/mp4';
   const ext = tipo.includes('webm') ? 'webm' : 'mp4';
-  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext);
+  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
   mostraAnteprima();
@@ -311,6 +312,7 @@ let urlAnteprima = null;
 function mostraAnteprima() {
   urlAnteprima = URL.createObjectURL(fileFatto);
   $('anteprima').src = urlAnteprima; $('rivedi').style.display = 'block';
+  $('anteprima').style.transform = giraPlay ? 'scaleX(-1)' : 'none';   // come la vedevi dal vivo
   $('rivedi').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 function chiudiAnteprima() {

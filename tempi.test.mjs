@@ -42,3 +42,9 @@ test('avviso cuffie: sotto 50 ms probabilmente altoparlante', () => {
   assert.equal(T.forseAltoparlante(0.176), false);
   assert.equal(T.forseAltoparlante(undefined), false);
 });
+
+test('(14/12) nome del file con gira=1 se l\'anteprima era girata', () => {
+  const d = new Date(2026, 11, 14, 15, 30, 5);
+  assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', true), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4 gira=1.mp4');
+  assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', false), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4.mp4');
+});
