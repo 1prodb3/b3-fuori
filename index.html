@@ -4,111 +4,73 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Prova ritardo cuffie</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="B3 Fuori">
+<meta name="theme-color" content="#1E1C1B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icona-192.png">
+<title>B3 Fuori</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; padding: 24px 20px 40px; background: #1E1C1B; color: #EEE6D7;
-         font: 17px/1.45 -apple-system, system-ui, sans-serif; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  p.sub { color: #D3C3AA; margin: 0 0 20px; font-size: 15px; }
-  button { display: block; width: 100%; margin: 12px 0; padding: 16px; font-size: 18px; border: 0;
-           border-radius: 12px; background: #2E2C2A; color: #EEE6D7; }
-  button.primo { background: #A3281F; }
-  .riga { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2E2C2A; }
-  .val { font-variant-numeric: tabular-nums; font-weight: 600; }
-  #tap { height: 140px; font-size: 22px; }
-  #log { white-space: pre-wrap; font: 13px ui-monospace, monospace; color: #D3C3AA; margin-top: 16px; }
-  video { width: 100%; border-radius: 12px; margin-top: 8px; background: #000; }
+  :root { color-scheme: dark; --fondo:#1E1C1B; --grafite:#2E2C2A; --panna:#EEE6D7; --sabbia:#D3C3AA; --rosso:#A3281F; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--fondo); color:var(--panna); font:16px/1.4 -apple-system, system-ui, sans-serif;
+         padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  h1 { font-size:20px; margin:0; letter-spacing:.04em; }
+  h1 span { color:var(--rosso); }
+  .testa { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px; }
+  #ritardo { font-variant-numeric:tabular-nums; color:var(--sabbia); font-size:14px; }
+  #ritardo.male { color:#fff; background:var(--rosso); padding:2px 8px; border-radius:6px; }
+  .griglia { display:grid; grid-template-columns: 1fr; gap:12px; }
+  @media (orientation: landscape) { .griglia { grid-template-columns: 1.4fr 1fr; } }
+  .scheda { background:var(--grafite); border-radius:14px; padding:12px; }
+  video { width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; object-fit:cover; display:block; }
+  #specchio { transform: scaleX(-1); }
+  label { display:block; font-size:13px; color:var(--sabbia); margin:8px 0 4px; }
+  input[type=number], select { width:100%; font-size:18px; padding:10px; border-radius:10px; border:0; background:var(--fondo); color:var(--panna); }
+  .riga2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { font-size:17px; border:0; border-radius:12px; padding:12px; background:var(--fondo); color:var(--panna); width:100%; }
+  #play { font-size:22px; padding:18px; background:var(--rosso); color:#fff; margin-top:12px; font-weight:600; }
+  #play.ferma { background:var(--panna); color:var(--fondo); }
+  #salva { margin-top:10px; background:var(--panna); color:var(--fondo); font-weight:600; display:none; }
+  #conta { font-size:44px; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; min-height:56px; }
+  #stato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; white-space:pre-wrap; }
+  .loop { display:flex; gap:8px; align-items:center; }
+  .loop select { flex:1; }
+  .loop button { width:auto; padding:10px 14px; }
+  #file { display:none; }
 </style>
 </head>
 <body>
-<h1>Prova ritardo cuffie</h1>
-<p class="sub">Collega le AirPods, poi premi i pulsanti in ordine. Alla fine manda a Claude una foto dello schermo.</p>
+<div class="testa">
+  <h1>B3 <span>●</span> FUORI</h1>
+  <div id="ritardo">Ritardo cuffie: —</div>
+</div>
 
-<button class="primo" id="avvia">1 · Avvia l'audio</button>
-<div class="riga"><span>Ritardo dichiarato (outputLatency)</span><span class="val" id="out">—</span></div>
-<div class="riga"><span>Ritardo base (baseLatency)</span><span class="val" id="base">—</span></div>
-<div class="riga"><span>Frequenza</span><span class="val" id="sr">—</span></div>
+<div class="griglia">
+  <div class="scheda">
+    <video id="specchio" playsinline muted autoplay></video>
+    <div id="conta"></div>
+  </div>
+  <div class="scheda">
+    <label>Loop</label>
+    <div class="loop">
+      <select id="loop"><option value="">— scegli un loop —</option></select>
+      <button id="aggiungi">+ File</button>
+    </div>
+    <input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aif,.aiff">
+    <div class="riga2">
+      <div><label>BPM</label><input id="bpm" type="number" inputmode="decimal" min="40" max="250" step="0.1"></div>
+      <div><label>Battute di click</label><input id="click" type="number" inputmode="numeric" min="0" max="16" step="1"></div>
+    </div>
+    <label>Fotocamera</label>
+    <select id="camera"><option value="user">Frontale</option><option value="environment">Posteriore</option></select>
+    <button id="play">● Play</button>
+    <button id="salva">Salva il video</button>
+    <div id="stato">Collega le cuffie <b>prima</b> di aprire l'app. Telefono in orizzontale.</div>
+  </div>
+</div>
 
-<button id="cam">2 · Accendi la fotocamera (senza microfono)</button>
-<video id="v" playsinline muted autoplay></video>
-<div class="riga"><span>Ritardo dichiarato con fotocamera</span><span class="val" id="outcam">—</span></div>
-
-<button id="tap">3 · Tocca qui a tempo col click (16 click)</button>
-<div class="riga"><span>Ritardo misurato a orecchio</span><span class="val" id="mis">—</span></div>
-
-<div id="log"></div>
-
-<script>
-const $ = id => document.getElementById(id);
-const log = s => { $('log').textContent += s + '\n'; };
-let ctx = null, tempi = [], tocchi = [], inCorso = false;
-
-function ms(x) { return (x === undefined || x === null || isNaN(x)) ? 'non disponibile' : Math.round(x * 1000) + ' ms'; }
-function aggiorna() {
-  if (!ctx) return;
-  $('out').textContent = ms(ctx.outputLatency);
-  $('base').textContent = ms(ctx.baseLatency);
-  $('sr').textContent = ctx.sampleRate + ' Hz';
-}
-
-$('avvia').onclick = async () => {
-  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-  await ctx.resume();
-  click(ctx.currentTime + 0.05, true);
-  setInterval(aggiorna, 500); aggiorna();
-  log('Browser: ' + navigator.userAgent);
-  log('outputLatency esiste: ' + ('outputLatency' in ctx));
-};
-
-function click(t, forte) {
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.frequency.value = forte ? 1500 : 1000;
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.8, t + 0.002);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.06);
-}
-
-$('cam').onclick = async () => {
-  try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 1920, height: 1080 }, audio: false });
-    $('v').srcObject = s;
-    const tr = s.getVideoTracks()[0].getSettings();
-    log('Fotocamera: ' + tr.width + 'x' + tr.height + ' @' + tr.frameRate);
-    setTimeout(() => { $('outcam').textContent = ctx ? ms(ctx.outputLatency) : 'avvia prima l\'audio'; }, 1500);
-  } catch (e) { log('Fotocamera: errore ' + e.name + ' ' + e.message); }
-};
-
-$('tap').addEventListener('touchstart', e => {
-  e.preventDefault();
-  if (!ctx) { log('Avvia prima l\'audio (pulsante 1)'); return; }
-  if (!inCorso) {
-    inCorso = true; tempi = []; tocchi = [];
-    const bpm = 100, b = 60 / bpm, t0 = ctx.currentTime + 1.0;
-    for (let i = 0; i < 20; i++) { const t = t0 + i * b; click(t, i % 4 === 0); tempi.push(t); }
-    $('tap').textContent = '… 4 click di attesa, poi tocca a tempo';
-    setTimeout(fine, (1.0 + 20 * b + 0.5) * 1000);
-    return;
-  }
-  tocchi.push(ctx.currentTime);
-}, { passive: false });
-
-function fine() {
-  inCorso = false;
-  $('tap').textContent = '3 · Ripeti la prova a orecchio';
-  const scarti = [];
-  for (const t of tocchi) {
-    let migliore = null;
-    for (const c of tempi.slice(4)) { const d = t - c; if (migliore === null || Math.abs(d) < Math.abs(migliore)) migliore = d; }
-    if (migliore !== null && Math.abs(migliore) < 0.3) scarti.push(migliore);
-  }
-  if (scarti.length < 6) { $('mis').textContent = 'troppo pochi tocchi, riprova'; return; }
-  scarti.sort((a, b) => a - b);
-  const med = scarti[Math.floor(scarti.length / 2)];
-  $('mis').textContent = ms(med) + ' (' + scarti.length + ' tocchi)';
-  log('Tocchi (ms): ' + scarti.map(x => Math.round(x * 1000)).join(' '));
-}
-</script>
+<script src="tempi.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

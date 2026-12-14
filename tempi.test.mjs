@@ -1,0 +1,44 @@
+// Prove dei calcoli di B3 Fuori (14/12). Uso: node --test tempi.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './tempi.js';
+const T = globalThis.Tempi;
+
+test('nome del file con ritardo, bpm e click', () => {
+  const d = new Date(2026, 11, 14, 15, 30, 5);
+  assert.equal(T.nomeFile(d, 0.1764, 130, 4, 'mp4'), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4.mp4');
+});
+
+test('bpm con decimali resta leggibile', () => {
+  const d = new Date(2026, 0, 2, 3, 4, 5);
+  assert.equal(T.nomeFile(d, 0.013, 128.5, 2, 'mov'), 'B3 fuori 2026-01-02 03-04-05 lat=13 bpm=128.5 click=2.mov');
+});
+
+test('durata di una battuta', () => {
+  assert.ok(Math.abs(T.battutaS(120) - 2.0) < 1e-12);
+});
+
+test('conteggio: click negativi, poi battute da 1', () => {
+  // 120 BPM, 4 battute di click (8 s) che partono a t0 = 10
+  assert.equal(T.battutaCorrente(10.0, 10, 120, 4), -4);
+  assert.equal(T.battutaCorrente(11.99, 10, 120, 4), -4);
+  assert.equal(T.battutaCorrente(12.0, 10, 120, 4), -3);
+  assert.equal(T.battutaCorrente(17.99, 10, 120, 4), -1);
+  assert.equal(T.battutaCorrente(18.0, 10, 120, 4), 1);
+  assert.equal(T.battutaCorrente(20.5, 10, 120, 4), 2);
+});
+
+test('istanti dei click: uno per battito, accento a inizio battuta', () => {
+  const c = T.clickDaSuonare(10, 120, 1);   // 1 battuta = 4 battiti da 0,5 s
+  assert.deepEqual(c, [{ t: 10, forte: true }, { t: 10.5, forte: false }, { t: 11, forte: false }, { t: 11.5, forte: false }]);
+});
+
+test('inizio del loop dopo i click', () => {
+  assert.ok(Math.abs(T.inizioLoop(10, 130, 4) - (10 + 4 * 4 * 60 / 130)) < 1e-12);
+});
+
+test('avviso cuffie: sotto 50 ms probabilmente altoparlante', () => {
+  assert.equal(T.forseAltoparlante(0.013), true);
+  assert.equal(T.forseAltoparlante(0.176), false);
+  assert.equal(T.forseAltoparlante(undefined), false);
+});
