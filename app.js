@@ -46,6 +46,11 @@ async function elencoLoop() {
 }
 // (14/12) prima di scegliere il file si spegne la fotocamera: con la fotocamera accesa, mentre Dropbox scarica il file
 // iOS puo' chiudere e riaprire l'app per mancanza di memoria, e il file si perde
+$('togli').onclick = async () => {
+  const nome = $('loop').value; if (!nome) { stato('Scegli prima quale loop togliere.'); return; }
+  await tx('readwrite', s => s.delete(nome)); imp.loop = ''; await elencoLoop(); salvaImp();
+  stato('Tolto dall\'app: ' + nome + ' (su Dropbox e nel telefono resta).');
+};
 $('aggiungi').onclick = () => {
   if (flusso) { flusso.getTracks().forEach(t => t.stop()); flusso = null; $('specchio').srcObject = null; }
   sessionStorage.setItem('b3fuori-scelta', String(Date.now())); localStorage.setItem('b3fuori-scelta', String(Date.now()));
@@ -98,7 +103,8 @@ function mostraRitardo() {
   if (ctx.state !== 'running') { r.textContent = 'Tocca lo schermo per attivare l\'audio'; r.classList.add('male'); return; }
   const lat = ctx.outputLatency;
   if (typeof lat !== 'number') { r.textContent = 'Ritardo cuffie: non disponibile'; return; }
-  r.textContent = 'Ritardo cuffie: ' + Math.round(lat * 1000) + ' ms';
+  if (recorder && lat > latPlay) latPlay = lat;
+  r.textContent = 'Ritardo cuffie: ' + Math.round(lat * 1000) + ' ms' + (navigator.standalone ? '' : ' (Safari)');
   r.classList.toggle('male', T.forseAltoparlante(lat));
   if (T.forseAltoparlante(lat) && !recorder) stato('Il ritardo è molto basso: stai usando l\'altoparlante? Se hai le cuffie collegate, chiudi del tutto l\'app e riaprila.');
 }
@@ -164,7 +170,7 @@ async function parti() {
   s.start(T.inizioLoop(t0, bpm, click)); sorgenti.push(s);
 
   $('play').textContent = '■ Stop'; $('play').classList.add('ferma');
-  stato('Registro… (cuffie ' + Math.round(latPlay * 1000) + ' ms)');
+  stato('Registro… suona: ' + nome);
   const conta = () => {
     const b = T.battutaCorrente(ctx.currentTime, t0, bpm, click);
     $('conta').textContent = ctx.currentTime < t0 ? '' : (b < 0 ? b : 'BAR ' + b);
