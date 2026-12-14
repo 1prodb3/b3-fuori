@@ -31,7 +31,8 @@
   button { font-size:17px; border:0; border-radius:12px; padding:12px; background:var(--fondo); color:var(--panna); width:100%; }
   #play { font-size:22px; padding:18px; background:var(--rosso); color:#fff; margin-top:12px; font-weight:600; }
   #play.ferma { background:var(--panna); color:var(--fondo); }
-  #salva { margin-top:10px; background:var(--panna); color:var(--fondo); font-weight:600; display:none; }
+  #salva { background:var(--panna); color:var(--fondo); font-weight:600; }
+  #anteprima { aspect-ratio:16/9; }
   #conta { font-size:44px; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; min-height:56px; }
   #stato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; white-space:pre-wrap; }
   .loop { display:grid; grid-template-columns: 1.3fr 1fr 1fr; gap:8px; margin-top:8px; }
@@ -67,7 +68,7 @@
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v10</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v11</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
@@ -84,6 +85,7 @@
       <button id="aggiungi">+ File</button>
       <button id="togli">Togli</button>
     </div>
+    <button id="ascolta" style="margin-top:8px">▶︎ Ascolta il loop</button>
     <input id="file" type="file">
     <div class="riga2">
       <div><label>BPM</label><input id="bpm" type="number" inputmode="decimal" min="40" max="250" step="0.1"></div>
@@ -92,7 +94,13 @@
     <label>Fotocamera</label>
     <select id="camera"><option value="user">Frontale</option><option value="environment">Posteriore</option></select>
     <button id="play">● Play</button>
-    <button id="salva">Salva il video</button>
+    <div id="rivedi" style="display:none;margin-top:10px">
+      <video id="anteprima" playsinline controls style="transform:none"></video>
+      <div class="riga2" style="margin-top:8px">
+        <button id="scarta">Scarta</button>
+        <button id="salva" style="display:block;margin-top:0">Salva</button>
+      </div>
+    </div>
     <div id="stato">Collega le cuffie <b>prima</b> di aprire l'app. Telefono in orizzontale.</div>
   </div>
 </div>

@@ -188,6 +188,23 @@ function suonaClick(t, forte) {
   o.start(t); o.stop(t + 0.06); sorgenti.push(o);
 }
 
+// ---------- «Ascolta il loop» (prima di scegliere) ----------
+let ascolto = null;
+function fermaAscolto() { if (ascolto) { try { ascolto.stop(); } catch (e) {} ascolto = null; } $('ascolta').textContent = '▶︎ Ascolta il loop'; }
+$('ascolta').onclick = async () => {
+  if (ascolto) { fermaAscolto(); return; }
+  const nome = $('loop').value; if (!nome) { stato('Scegli prima un loop.'); return; }
+  sbloccaAudio(); await ctx.resume();
+  try {
+    const l = await tx('readonly', s => s.get(nome));
+    const b = await ctx.decodeAudioData(l.dati.slice(0));
+    ascolto = ctx.createBufferSource(); ascolto.buffer = b; ascolto.loop = true;
+    ascolto.connect(ctx.destination); ascolto.start();   // solo in cuffia: non va nella ripresa
+    $('ascolta').textContent = '■ Ferma l\'ascolto';
+  } catch (e) { stato('Non riesco a suonare il loop: ' + e.message); }
+};
+$('loop').addEventListener('change', fermaAscolto);
+
 // ---------- fotocamera (solo video, orizzontale) ----------
 async function accendiCamera() {
   if (flusso) flusso.getTracks().forEach(t => t.stop());
@@ -203,6 +220,7 @@ async function accendiCamera() {
 $('play').onclick = async () => { if (recorder) ferma(); else await parti(); };
 
 async function parti() {
+  fermaAscolto();
   const nome = $('loop').value;
   if (!nome) { stato('Scegli prima un loop (+ File).'); return; }
   const bpm = +$('bpm').value, click = Math.max(0, Math.round(+$('click').value));
@@ -219,7 +237,7 @@ async function parti() {
   latPlay = await ritardoStabile();
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   const tutto = new MediaStream([...flusso.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-  pezzi = []; fileFatto = null; $('salva').style.display = 'none';
+  pezzi = []; fileFatto = null; chiudiAnteprima();
   recorder = new MediaRecorder(tutto, tipo ? { mimeType: tipo, videoBitsPerSecond: 8000000 } : undefined);
   recorder.ondataavailable = e => { if (e.data && e.data.size) pezzi.push(e.data); };
   recorder.onstop = finito;
@@ -257,9 +275,22 @@ function finito() {
   const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
-  $('salva').style.display = 'block';
-  stato('Fatto: ' + nome + '\nPremi «Salva il video».');
+  mostraAnteprima();
+  stato('Riguardala: se va bene «Salva», se no «Scarta».');
 }
+
+// (14/12) anteprima della ripresa (con click e loop, come li sentivi) prima di salvarla
+let urlAnteprima = null;
+function mostraAnteprima() {
+  urlAnteprima = URL.createObjectURL(fileFatto);
+  $('anteprima').src = urlAnteprima; $('rivedi').style.display = 'block';
+  $('rivedi').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function chiudiAnteprima() {
+  $('anteprima').pause(); $('anteprima').removeAttribute('src'); $('rivedi').style.display = 'none';
+  if (urlAnteprima) { URL.revokeObjectURL(urlAnteprima); urlAnteprima = null; }
+}
+$('scarta').onclick = () => { fileFatto = null; chiudiAnteprima(); stato('Ripresa scartata.'); };
 
 // il foglio di condivisione si apre solo dopo un tocco: per questo c'e' il pulsante "Salva"
 $('salva').onclick = async () => {
@@ -267,7 +298,7 @@ $('salva').onclick = async () => {
   try {
     if (navigator.canShare && navigator.canShare({ files: [fileFatto] })) {
       await navigator.share({ files: [fileFatto], title: fileFatto.name });
-      stato('Salvato. Nome: ' + fileFatto.name);
+      stato('Salvato: ' + fileFatto.name); fileFatto = null; chiudiAnteprima();
       return;
     }
   } catch (e) { if (e.name === 'AbortError') return; }
