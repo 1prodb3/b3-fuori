@@ -219,7 +219,12 @@ elencoLoop();
 { const t = +sessionStorage.getItem('b3fuori-scelta') || +localStorage.getItem('b3fuori-scelta') || 0;
   if (t && Date.now() - t < 5 * 60 * 1000) stato('L\'app si è riavviata mentre sceglievi il file (iPhone l\'ha chiusa). Riprova: se succede ancora, copia prima il loop in «Sul mio iPhone» dall\'app File.');
   localStorage.removeItem('b3fuori-scelta'); sessionStorage.removeItem('b3fuori-scelta'); }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update());
+  // quando arriva una versione nuova, la pagina si ricarica da sola (mai durante una ripresa)
+  let ricaricata = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!ricaricata && !recorder) { ricaricata = true; location.reload(); } });
+}
 // (14/12) l'audio si sblocca al tocco "finito" (touchend/click): touchstart su iOS recente non basta
 // la fotocamera NON si accende toccando «+ File» o il menu dei loop: su iPhone il permesso della fotocamera e la scelta
 // del file insieme si disturbano

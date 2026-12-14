@@ -1,16 +1,19 @@
 // sw.js — B3 Fuori funziona senza campo: tutti i file dell'app restano nel telefono.
-// Quando cambi un file, cambia VERSIONE: al prossimo avvio con internet il telefono prende quelli nuovi.
-const VERSIONE = 'b3fuori-6';
+// Quando cambi un file, cambia VERSIONE. I file si chiedono sempre "freschi" (non dalla memoria di 10 minuti di GitHub).
+const VERSIONE = 'b3fuori-7';
 const FILE = ['./', 'index.html', 'app.js', 'tempi.js', 'manifest.webmanifest', 'icona-192.png', 'icona-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE))); self.skipWaiting(); });
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE.map(f => new Request(f, { cache: 'reload' })))));
+  self.skipWaiting();
+});
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== VERSIONE).map(n => caches.delete(n)))));
   self.clients.claim();
 });
-// prima la rete (cosi' gli aggiornamenti arrivano), se non c'e' campo la copia nel telefono
+// prima la rete (sempre fresca), se non c'e' campo la copia nel telefono
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
     const copia = r.clone(); caches.open(VERSIONE).then(c => c.put(e.request, copia)); return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
