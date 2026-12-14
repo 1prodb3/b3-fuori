@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Prova ritardo cuffie</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 24px 20px 40px; background: #1E1C1B; color: #EEE6D7;
+         font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.sub { color: #D3C3AA; margin: 0 0 20px; font-size: 15px; }
+  button { display: block; width: 100%; margin: 12px 0; padding: 16px; font-size: 18px; border: 0;
+           border-radius: 12px; background: #2E2C2A; color: #EEE6D7; }
+  button.primo { background: #A3281F; }
+  .riga { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #2E2C2A; }
+  .val { font-variant-numeric: tabular-nums; font-weight: 600; }
+  #tap { height: 140px; font-size: 22px; }
+  #log { white-space: pre-wrap; font: 13px ui-monospace, monospace; color: #D3C3AA; margin-top: 16px; }
+  video { width: 100%; border-radius: 12px; margin-top: 8px; background: #000; }
+</style>
+</head>
+<body>
+<h1>Prova ritardo cuffie</h1>
+<p class="sub">Collega le AirPods, poi premi i pulsanti in ordine. Alla fine manda a Claude una foto dello schermo.</p>
+
+<button class="primo" id="avvia">1 · Avvia l'audio</button>
+<div class="riga"><span>Ritardo dichiarato (outputLatency)</span><span class="val" id="out">—</span></div>
+<div class="riga"><span>Ritardo base (baseLatency)</span><span class="val" id="base">—</span></div>
+<div class="riga"><span>Frequenza</span><span class="val" id="sr">—</span></div>
+
+<button id="cam">2 · Accendi la fotocamera (senza microfono)</button>
+<video id="v" playsinline muted autoplay></video>
+<div class="riga"><span>Ritardo dichiarato con fotocamera</span><span class="val" id="outcam">—</span></div>
+
+<button id="tap">3 · Tocca qui a tempo col click (16 click)</button>
+<div class="riga"><span>Ritardo misurato a orecchio</span><span class="val" id="mis">—</span></div>
+
+<div id="log"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = s => { $('log').textContent += s + '\n'; };
+let ctx = null, tempi = [], tocchi = [], inCorso = false;
+
+function ms(x) { return (x === undefined || x === null || isNaN(x)) ? 'non disponibile' : Math.round(x * 1000) + ' ms'; }
+function aggiorna() {
+  if (!ctx) return;
+  $('out').textContent = ms(ctx.outputLatency);
+  $('base').textContent = ms(ctx.baseLatency);
+  $('sr').textContent = ctx.sampleRate + ' Hz';
+}
+
+$('avvia').onclick = async () => {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.resume();
+  click(ctx.currentTime + 0.05, true);
+  setInterval(aggiorna, 500); aggiorna();
+  log('Browser: ' + navigator.userAgent);
+  log('outputLatency esiste: ' + ('outputLatency' in ctx));
+};
+
+function click(t, forte) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = forte ? 1500 : 1000;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.8, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.06);
+}
+
+$('cam').onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 1920, height: 1080 }, audio: false });
+    $('v').srcObject = s;
+    const tr = s.getVideoTracks()[0].getSettings();
+    log('Fotocamera: ' + tr.width + 'x' + tr.height + ' @' + tr.frameRate);
+    setTimeout(() => { $('outcam').textContent = ctx ? ms(ctx.outputLatency) : 'avvia prima l\'audio'; }, 1500);
+  } catch (e) { log('Fotocamera: errore ' + e.name + ' ' + e.message); }
+};
+
+$('tap').addEventListener('touchstart', e => {
+  e.preventDefault();
+  if (!ctx) { log('Avvia prima l\'audio (pulsante 1)'); return; }
+  if (!inCorso) {
+    inCorso = true; tempi = []; tocchi = [];
+    const bpm = 100, b = 60 / bpm, t0 = ctx.currentTime + 1.0;
+    for (let i = 0; i < 20; i++) { const t = t0 + i * b; click(t, i % 4 === 0); tempi.push(t); }
+    $('tap').textContent = '… 4 click di attesa, poi tocca a tempo';
+    setTimeout(fine, (1.0 + 20 * b + 0.5) * 1000);
+    return;
+  }
+  tocchi.push(ctx.currentTime);
+}, { passive: false });
+
+function fine() {
+  inCorso = false;
+  $('tap').textContent = '3 · Ripeti la prova a orecchio';
+  const scarti = [];
+  for (const t of tocchi) {
+    let migliore = null;
+    for (const c of tempi.slice(4)) { const d = t - c; if (migliore === null || Math.abs(d) < Math.abs(migliore)) migliore = d; }
+    if (migliore !== null && Math.abs(migliore) < 0.3) scarti.push(migliore);
+  }
+  if (scarti.length < 6) { $('mis').textContent = 'troppo pochi tocchi, riprova'; return; }
+  scarti.sort((a, b) => a - b);
+  const med = scarti[Math.floor(scarti.length / 2)];
+  $('mis').textContent = ms(med) + ' (' + scarti.length + ' tocchi)';
+  log('Tocchi (ms): ' + scarti.map(x => Math.round(x * 1000)).join(' '));
+}
+</script>
+</body>
+</html>
