@@ -201,6 +201,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && rec
 elencoLoop();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 // (14/12) l'audio si sblocca al tocco "finito" (touchend/click): touchstart su iOS recente non basta
-function primo() { sbloccaAudio(); if (!flusso) accendiCamera(); }
+// la fotocamera NON si accende toccando «+ File» o il menu dei loop: su iPhone il permesso della fotocamera e la scelta
+// del file insieme si disturbano
+function primo(e) {
+  sbloccaAudio();
+  const t = e && e.target;
+  if (!flusso && !(t && t.closest && t.closest('#aggiungi, #file, #loop'))) accendiCamera();
+}
 document.addEventListener('touchend', primo);
 document.addEventListener('click', primo);
