@@ -317,13 +317,24 @@ function tracceGirate() {
   tela.width = v.videoWidth; tela.height = v.videoHeight;
   const g = tela.getContext('2d');
   g.setTransform(-1, 0, 0, 1, tela.width, 0);
-  const passo = () => { g.drawImage(v, 0, 0, tela.width, tela.height); disegno = requestAnimationFrame(passo); };
+  // (14/12 notte) con requestAnimationFrame mancavano fotogrammi (54 buchi > 50 ms in 36 s): ora si disegna
+  // esattamente a ogni fotogramma nuovo della fotocamera e lo si consegna subito (requestFrame)
+  const manuale = 'requestVideoFrameCallback' in v;
+  const traccia = tela.captureStream(manuale ? 0 : 30).getVideoTracks()[0];
+  const passo = () => {
+    if (!tela) return;
+    g.drawImage(v, 0, 0, tela.width, tela.height);
+    if (manuale) { traccia.requestFrame?.(); disegno = { rvfc: v.requestVideoFrameCallback(passo) }; }
+    else disegno = { raf: requestAnimationFrame(passo) };
+  };
   passo();
-  return tela.captureStream(30).getVideoTracks();
+  return [traccia];
 }
 function fermaTela() {
-  cancelAnimationFrame(disegno); disegno = null;
-  tela = null;
+  const v = $('specchio');
+  if (disegno?.rvfc != null) v.cancelVideoFrameCallback?.(disegno.rvfc);
+  if (disegno?.raf != null) cancelAnimationFrame(disegno.raf);
+  disegno = null; tela = null;
 }
 
 // ---------- (14/12) controlli durante la ripresa: faccia, luce, verso, lunghezza ----------
