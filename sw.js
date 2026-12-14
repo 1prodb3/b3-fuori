@@ -1,6 +1,6 @@
 // sw.js — B3 Fuori funziona senza campo: tutti i file dell'app restano nel telefono.
 // Quando cambi un file, cambia VERSIONE: al prossimo avvio con internet il telefono prende quelli nuovi.
-const VERSIONE = 'b3fuori-2';
+const VERSIONE = 'b3fuori-3';
 const FILE = ['./', 'index.html', 'app.js', 'tempi.js', 'manifest.webmanifest', 'icona-192.png', 'icona-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

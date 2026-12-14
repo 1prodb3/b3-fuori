@@ -73,16 +73,28 @@ function preparaAudio() {
   if (ctx) return;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   dest = ctx.createMediaStreamDestination();
+  // (14/12) iOS dice il ritardo vero (es. 176 ms con le AirPods) solo quando l'audio sta davvero uscendo:
+  // un suono muto tiene sempre acceso il collegamento con le cuffie
+  const muto = ctx.createConstantSource ? ctx.createConstantSource() : ctx.createOscillator();
+  const g = ctx.createGain(); g.gain.value = 0.00001;
+  muto.connect(g); g.connect(ctx.destination); muto.start();
   setInterval(mostraRitardo, 500);
 }
+function sbloccaAudio() { preparaAudio(); if (ctx.state !== 'running') ctx.resume(); }
 function mostraRitardo() {
   if (!ctx) return;
-  const lat = ctx.outputLatency;
   const r = $('ritardo');
+  if (ctx.state !== 'running') { r.textContent = 'Tocca lo schermo per attivare l\'audio'; r.classList.add('male'); return; }
+  const lat = ctx.outputLatency;
   if (typeof lat !== 'number') { r.textContent = 'Ritardo cuffie: non disponibile'; return; }
   r.textContent = 'Ritardo cuffie: ' + Math.round(lat * 1000) + ' ms';
   r.classList.toggle('male', T.forseAltoparlante(lat));
-  if (T.forseAltoparlante(lat) && !recorder) stato('Il ritardo è molto basso: stai usando l\'altoparlante? Se hai le cuffie collegate, ricarica la pagina.');
+  if (T.forseAltoparlante(lat) && !recorder) stato('Il ritardo è molto basso: stai usando l\'altoparlante? Se hai le cuffie collegate, chiudi del tutto l\'app e riaprila.');
+}
+// aspetta che iOS dia il ritardo vero (al massimo 1,5 s)
+async function ritardoStabile() {
+  for (let i = 0; i < 15; i++) { if ((ctx.outputLatency || 0) > 0) break; await new Promise(ok => setTimeout(ok, 100)); }
+  return ctx.outputLatency || 0;
 }
 function suonaClick(t, forte) {
   const o = ctx.createOscillator(), g = ctx.createGain();
@@ -113,7 +125,7 @@ async function parti() {
   if (!nome) { stato('Scegli prima un loop (+ File).'); return; }
   const bpm = +$('bpm').value, click = Math.max(0, Math.round(+$('click').value));
   if (!(bpm >= 40 && bpm <= 250)) { stato('Scrivi il BPM del loop.'); return; }
-  preparaAudio(); await ctx.resume();
+  sbloccaAudio(); await ctx.resume();
   if (!flusso) await accendiCamera();
   if (!flusso) return;
   let buffer;
@@ -122,7 +134,7 @@ async function parti() {
     buffer = await ctx.decodeAudioData(l.dati.slice(0));
   } catch (e) { stato('Non riesco a leggere il loop: ' + e.message); return; }
 
-  latPlay = ctx.outputLatency || 0;
+  latPlay = await ritardoStabile();
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
   const tutto = new MediaStream([...flusso.getVideoTracks(), ...dest.stream.getAudioTracks()]);
   pezzi = []; fileFatto = null; $('salva').style.display = 'none';
@@ -188,5 +200,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && rec
 // ---------- avvio ----------
 elencoLoop();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-document.addEventListener('touchstart', function primo() { preparaAudio(); ctx.resume(); accendiCamera();
-  document.removeEventListener('touchstart', primo); }, { once: true });
+// (14/12) l'audio si sblocca al tocco "finito" (touchend/click): touchstart su iOS recente non basta
+function primo() { sbloccaAudio(); if (!flusso) accendiCamera(); }
+document.addEventListener('touchend', primo);
+document.addEventListener('click', primo);
