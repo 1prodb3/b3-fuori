@@ -20,6 +20,9 @@ $('camera').addEventListener('change', () => accendiCamera());
 
 function stato(s) { $('stato').textContent = s; }
 
+// (14/12) App key dell'app «B3 Fuori» su dropbox.com/developers (non e' segreta: identifica solo l'app)
+const DROPBOX_CHIAVE = '';
+
 // ---------- loop salvati nel telefono (IndexedDB): poi funzionano anche senza campo ----------
 function db() {
   return new Promise((ok, ko) => {
@@ -78,10 +81,67 @@ $('file').onchange = async e => {
   sessionStorage.removeItem('b3fuori-scelta'); localStorage.removeItem('b3fuori-scelta');
   accendiCamera();
 };
+// controlla che sia audio e lo salva nel telefono; usato da «+ File» e da «Da Dropbox»
+async function salvaLoop(nome, dati) {
+  if (!dati || !dati.byteLength) throw new Error('il file è vuoto');
+  sbloccaAudio();
+  try { await ctx.decodeAudioData(dati.slice(0)); } catch (e) { throw new Error('non è un audio che iPhone sa leggere (mp3, wav, m4a, aif)'); }
+  await tx('readwrite', s => s.put({ nome, dati, data: Date.now() }));
+  imp.loop = nome; await elencoLoop(); $('loop').value = nome; salvaImp();
+}
+
 // legge il file: prima il modo moderno, se non va il vecchio FileReader (piu' tollerante con i file di Dropbox/iCloud)
 function leggiFile(f) {
   const vecchio = () => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsArrayBuffer(f); });
   return f.arrayBuffer ? f.arrayBuffer().catch(vecchio) : vecchio();
+}
+
+// ---------- «Da Dropbox»: sfoglia le cartelle e scarica i loop (sola lettura) ----------
+const D = globalThis.DropboxB3;
+let dbxQui = localStorage.getItem('b3fuori-dbx-cartella') || '';
+function dbxStato(s) { $('dbxStato').textContent = s; }
+function dbxMostraCollega(si) { $('dbxCollega').style.display = si ? 'block' : 'none'; $('dbxLista').style.display = si ? 'none' : 'block'; }
+$('dadropbox').onclick = async () => {
+  if (!DROPBOX_CHIAVE) { stato('Manca ancora la chiave dell\'app Dropbox: la mette Claude.'); return; }
+  $('dbx').classList.add('aperto');
+  if (!D.collegato()) { dbxMostraCollega(true); dbxStato(''); return; }
+  dbxMostraCollega(false); await dbxApri(dbxQui);
+};
+$('dbxChiudi').onclick = () => $('dbx').classList.remove('aperto');
+$('dbxSu').onclick = () => { if (D.collegato()) dbxApri(D.sopra(dbxQui)); };
+$('dbxApri').onclick = async () => { window.open(await D.iniziaAccesso(DROPBOX_CHIAVE), '_blank'); };
+$('dbxConferma').onclick = async () => {
+  const c = $('dbxCodice').value; if (!c.trim()) { dbxStato('Incolla prima il codice.'); return; }
+  dbxStato('Collego…');
+  try { await D.completaAccesso(DROPBOX_CHIAVE, c); $('dbxCodice').value = ''; dbxMostraCollega(false); await dbxApri(dbxQui); }
+  catch (e) { dbxStato('Non riesco a collegarmi (' + e.message + '). Riprova dal passo 1: il codice vale una volta sola.'); }
+};
+$('dbxScollega').onclick = () => { D.scollega(); dbxMostraCollega(true); dbxStato('Dropbox scollegato.'); };
+async function dbxApri(percorso) {
+  dbxStato('Carico…'); $('dbxLista').innerHTML = '';
+  let voci;
+  try { voci = await D.elenca(DROPBOX_CHIAVE, percorso); }
+  catch (e) {
+    if (percorso) { dbxQui = ''; return dbxApri(''); }
+    dbxStato(navigator.onLine ? 'Errore da Dropbox: ' + e.message : 'Serve internet per sfogliare Dropbox. I loop già scaricati sono nel menu «Loop».');
+    return;
+  }
+  dbxQui = percorso; localStorage.setItem('b3fuori-dbx-cartella', percorso);
+  $('dbxPercorso').textContent = 'Dropbox' + (percorso ? ' › ' + percorso.split('/').filter(Boolean).slice(-2).join(' › ') : '');
+  for (const v of voci) {
+    const d = document.createElement('div');
+    d.textContent = v.name; d.className = v['.tag'] === 'folder' ? 'cartella' : 'audio';
+    d.onclick = () => v['.tag'] === 'folder' ? dbxApri(v.path_lower) : dbxScarica(v);
+    $('dbxLista').appendChild(d);
+  }
+  dbxStato(voci.length ? 'Tocca una cartella per entrare, un loop per scaricarlo.' : 'Qui non ci sono loop audio.');
+}
+async function dbxScarica(v) {
+  dbxStato('Scarico ' + v.name + '…');
+  try {
+    await salvaLoop(v.name, await D.scarica(DROPBOX_CHIAVE, v.path_lower));
+    $('dbx').classList.remove('aperto'); stato('Loop salvato nel telefono: ' + v.name + ' (va anche senza campo)');
+  } catch (e) { dbxStato('Non riesco a scaricarlo: ' + e.message); }
 }
 
 // ---------- audio e ritardo delle cuffie ----------

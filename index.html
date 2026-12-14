@@ -37,12 +37,24 @@
   .loop { display:flex; gap:8px; align-items:center; }
   .loop select { flex:1; }
   .loop button { width:auto; padding:10px 14px; }
+  #dbx { position:fixed; inset:0; background:rgba(30,28,27,.97); z-index:10; display:none; flex-direction:column;
+         padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  #dbx.aperto { display:flex; }
+  #dbx .barra { display:flex; gap:8px; align-items:center; }
+  #dbx .barra button { width:auto; padding:10px 14px; }
+  #dbxPercorso { flex:1; color:var(--sabbia); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #dbxLista { flex:1; overflow-y:auto; margin-top:10px; -webkit-overflow-scrolling:touch; }
+  #dbxLista div { padding:14px 10px; border-bottom:1px solid var(--grafite); }
+  #dbxLista div.cartella::before { content:"▸ "; color:var(--sabbia); }
+  #dbxLista div.audio::before { content:"♪ "; color:var(--rosso); }
+  #dbxCollega input { width:100%; font-size:18px; padding:10px; border-radius:10px; border:0; background:var(--grafite); color:var(--panna); margin:8px 0; }
+  #dbxStato { font-size:14px; color:var(--sabbia); min-height:20px; margin-top:6px; }
   #file { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
 </style>
 </head>
 <body>
 <div class="testa">
-  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v7</small></h1>
+  <h1>B3 <span>●</span> FUORI <small id="versione" style="font-size:11px;color:#D3C3AA;font-weight:400">v8</small></h1>
   <div id="ritardo">Ritardo cuffie: —</div>
 </div>
 
@@ -55,6 +67,7 @@
     <label>Loop</label>
     <div class="loop">
       <select id="loop"><option value="">— scegli un loop —</option></select>
+      <button id="dadropbox">Da Dropbox</button>
       <button id="aggiungi">+ File</button>
       <button id="togli">Togli</button>
     </div>
@@ -71,7 +84,25 @@
   </div>
 </div>
 
+<div id="dbx">
+  <div class="barra">
+    <button id="dbxSu">‹ Su</button>
+    <div id="dbxPercorso">Dropbox</div>
+    <button id="dbxChiudi">Chiudi</button>
+  </div>
+  <div id="dbxCollega" style="display:none">
+    <p>Collega il tuo Dropbox (una volta sola, solo lettura):</p>
+    <button id="dbxApri">1 · Apri Dropbox e premi «Consenti»</button>
+    <p style="font-size:14px;color:#D3C3AA">Dropbox ti mostra un codice: copialo e incollalo qui sotto.</p>
+    <input id="dbxCodice" placeholder="Incolla qui il codice" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="dbxConferma">2 · Collega</button>
+  </div>
+  <div id="dbxLista"></div>
+  <div id="dbxStato"></div>
+  <button id="dbxScollega" style="margin-top:8px;font-size:14px;padding:8px">Scollega Dropbox</button>
+</div>
 <script src="tempi.js"></script>
+<script src="dropbox.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
