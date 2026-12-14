@@ -21,7 +21,7 @@ $('camera').addEventListener('change', () => accendiCamera());
 function stato(s) { $('stato').textContent = s; }
 
 // (14/12) App key dell'app «B3 Fuori» su dropbox.com/developers (non e' segreta: identifica solo l'app)
-const DROPBOX_CHIAVE = '';
+const DROPBOX_CHIAVE = 'q9yx4q4y9pbvtb8';
 
 // ---------- loop salvati nel telefono (IndexedDB): poi funzionano anche senza campo ----------
 function db() {
