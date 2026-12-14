@@ -11,11 +11,12 @@ const imp = JSON.parse(localStorage.getItem('b3fuori') || '{}');
 $('bpm').value = imp.bpm || 130;
 $('click').value = String([0, 1, 2].includes(imp.click) ? imp.click : 1);
 $('camera').value = imp.camera || 'user';
+$('battute').value = String([4, 8, 16, 32].includes(imp.battute) ? imp.battute : 16);
 function salvaImp() {
-  localStorage.setItem('b3fuori', JSON.stringify({ bpm: +$('bpm').value, click: +$('click').value,
+  localStorage.setItem('b3fuori', JSON.stringify({ bpm: +$('bpm').value, click: +$('click').value, battute: +$('battute').value,
                                                    camera: $('camera').value, loop: $('loop').value }));
 }
-['bpm', 'click', 'camera', 'loop'].forEach(id => $(id).addEventListener('change', salvaImp));
+['bpm', 'click', 'battute', 'camera', 'loop'].forEach(id => $(id).addEventListener('change', salvaImp));
 $('camera').addEventListener('change', () => accendiCamera());
 
 function stato(s) { $('stato').textContent = s; }
@@ -273,7 +274,7 @@ async function parti() {
   } catch (e) { stato('Non riesco a leggere il loop: ' + e.message); return; }
 
   latPlay = await ritardoStabile();
-  durataLoopPlay = buffer.duration; bpmPlay = bpm; clickPlay = click;
+  battutePlay = +$('battute').value; durataLoopPlay = T.durataBattute(bpm, battutePlay); bpmPlay = bpm; clickPlay = click;
   avviaControlli();
   giraPlay = localStorage.getItem('b3fuori-gira') === '1';
   const tipo = ['video/mp4', 'video/webm'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
@@ -301,7 +302,9 @@ async function parti() {
   stato('Registro… suona: ' + nome);
   const conta = () => {
     const b = T.battutaCorrente(ctx.currentTime, t0, bpm, click);
-    $('conta').textContent = ctx.currentTime < t0 ? '' : (b < 0 ? b : 'BAR ' + b);
+    $('conta').textContent = ctx.currentTime < t0 ? '' : (b < 0 ? b : 'BAR ' + Math.min(b, battutePlay));
+    // (15/12) si ferma da solo poco dopo l'ultima battuta (puoi fermarla prima tu)
+    if (ctx.currentTime >= T.fineAutomatica(t0, bpm, click, battutePlay, 0.75)) { ferma(); return; }
     animazione = requestAnimationFrame(conta);
   };
   conta();
@@ -341,7 +344,7 @@ function fermaTela() {
 // Ogni mezzo secondo guarda l'anteprima dal vivo (non il file): riconoscimento della faccia di MediaPipe
 // (gli stessi file del Mac, dentro l'app, quindi anche senza campo) e quanta luce c'e'.
 let rileva = null, rilevaInCorso = null, misure = null, timerControlli = null;
-let durataLoopPlay = 0, bpmPlay = 0, clickPlay = 0, esitoControlli = null;
+let durataLoopPlay = 0, bpmPlay = 0, clickPlay = 0, battutePlay = 16, esitoControlli = null;
 function preparaFaccia() {
   if (rileva || rilevaInCorso) return rilevaInCorso;
   rilevaInCorso = (async () => {
@@ -394,7 +397,7 @@ function chiudiControlli() {
   esitoControlli = T.valutaRipresa({
     larg: v.videoWidth, alt: v.videoHeight, campioni: misure.campioni, conFaccia: misure.conFaccia,
     largFaccia: mediana(misure.larghezze), luce: media(misure.luce), luceFaccia: media(misure.luceFaccia),
-    durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay,
+    durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay, battute: battutePlay,
     lat: latPlay, audio: dest.stream.getAudioTracks().length > 0 });
   if (!rileva || !campioniFatti) {   // il riconoscimento non e' partito: non dire «rosso» per colpa sua
     const f = esitoControlli.find(x => x.chiave === 'faccia');

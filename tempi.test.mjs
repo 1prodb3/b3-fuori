@@ -77,3 +77,17 @@ test('cuffie: ritardo 0 rosso, da altoparlante giallo', () => {
   assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0.013 }), 'cuffie'), 'attenzione');
 });
 test('senza audio di riferimento: rosso', () => { assert.equal(stato(T.valutaRipresa({ ...buona, audio: false }), 'audio'), 'no'); });
+
+test('(15/12) durata delle battute da registrare, non del file', () => {
+  assert.ok(Math.abs(T.durataBattute(120, 16) - 32) < 1e-9);
+  assert.ok(Math.abs(T.durataBattute(118, 8) - 8 * 4 * 60 / 118) < 1e-9);
+});
+test('(15/12) fine automatica: dopo click + battute, piu\' un margine', () => {
+  assert.ok(Math.abs(T.fineAutomatica(10, 120, 1, 16, 0.75) - (10 + 2 + 32 + 0.75)) < 1e-9);
+});
+test('(15/12) testo della lunghezza parla di battute', () => {
+  const r = T.valutaRipresa({ ...buona, durataDopoLoop: 9, durataLoop: 16, battute: 8 });
+  assert.match(r.find(x => x.chiave === 'lunghezza').testo, /8 battute/);
+  const ok = T.valutaRipresa({ ...buona, battute: 16 });
+  assert.match(ok.find(x => x.chiave === 'lunghezza').testo, /16 battute registrate/);
+});

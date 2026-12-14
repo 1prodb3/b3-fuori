@@ -47,8 +47,9 @@
     if (d.luce < 0.18) voce('luce', 'no', 'Troppo buio');
     else if (d.luceFaccia < 0.25 && d.luceFaccia < d.luce * 0.6) voce('luce', 'attenzione', 'Controluce: la faccia è scura');
     else voce('luce', 'si', 'Luce');
-    if (d.durataDopoLoop >= d.durataLoop) voce('lunghezza', 'si', 'Un giro intero del loop');
-    else voce('lunghezza', 'no', `Loop non finito (${Math.max(0, d.durataDopoLoop).toFixed(0)} s su ${d.durataLoop.toFixed(0)})`);
+    const quante = d.battute ? `${d.battute} battute` : 'il loop';
+    if (d.durataDopoLoop >= d.durataLoop) voce('lunghezza', 'si', d.battute ? `${quante} registrate` : 'Un giro intero del loop');
+    else voce('lunghezza', 'no', `Non arrivato alla fine delle ${quante} (${Math.max(0, d.durataDopoLoop).toFixed(0)} s su ${d.durataLoop.toFixed(0)})`);
     if (!(d.lat > 0)) voce('cuffie', 'no', 'Ritardo delle cuffie non letto');
     else if (forseAltoparlante(d.lat)) voce('cuffie', 'attenzione', `Altoparlante? (${Math.round(d.lat * 1000)} ms): se avevi le cuffie, rifalla`);
     else voce('cuffie', 'si', `Cuffie (${Math.round(d.lat * 1000)} ms)`);
@@ -57,5 +58,10 @@
     return r;
   }
 
-  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante, valutaRipresa };
+  // (15/12) conta quante battute Giuseppe vuole registrare, non quanto dura il file (export con stems: minuti)
+  function durataBattute(bpm, battute) { return battute * battutaS(bpm); }
+  // istante (orologio audio) in cui la ripresa si ferma da sola: click + battute + margine
+  function fineAutomatica(t0, bpm, click, battute, margine) { return inizioLoop(t0, bpm, click) + durataBattute(bpm, battute) + margine; }
+
+  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante, valutaRipresa, durataBattute, fineAutomatica };
 })();
