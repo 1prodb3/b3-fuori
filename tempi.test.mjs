@@ -91,3 +91,18 @@ test('(15/12) testo della lunghezza parla di battute', () => {
   const ok = T.valutaRipresa({ ...buona, battute: 16 });
   assert.match(ok.find(x => x.chiave === 'lunghezza').testo, /16 battute registrate/);
 });
+
+// (15/12) LOC automatico: la posizione del telefono va nel nome del file
+test('(15/12) nome del file con la posizione (4 decimali, anche negativa)', () => {
+  const d = new Date(2026, 11, 14, 15, 30, 5);
+  assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', true, { lat: 48.858412, lon: 2.294488 }),
+    'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4 gira=1 geo=48.8584,2.2945.mp4');
+  assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', false, { lat: -33.85678, lon: 151.21529 }),
+    'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4 geo=-33.8568,151.2153.mp4');
+  assert.equal(T.nomeFile(d, 0.176, 130, 4, 'mp4', false, null), 'B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4.mp4');
+});
+test('(15/12) controllo della posizione: giallo se manca, verde se c\'è', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, posizione: true }), 'posizione'), 'si');
+  assert.equal(stato(T.valutaRipresa({ ...buona, posizione: false }), 'posizione'), 'attenzione');
+  assert.equal(T.valutaRipresa(buona).find(x => x.chiave === 'posizione'), undefined);
+});

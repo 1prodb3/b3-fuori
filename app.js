@@ -273,6 +273,8 @@ async function parti() {
     buffer = await ctx.decodeAudioData(l.dati.slice(0));
   } catch (e) { stato('Non riesco a leggere il loop: ' + e.message); return; }
 
+  if (posPlay && Date.now() - posPlay.t > 600000) posPlay = null;   // più di 10 minuti fa: potresti esserti spostato
+  cercaPosizione();
   latPlay = await ritardoStabile();
   battutePlay = +$('battute').value; durataLoopPlay = T.durataBattute(bpm, battutePlay); bpmPlay = bpm; clickPlay = click;
   avviaControlli();
@@ -370,11 +372,21 @@ function luminosita(g, x, y, w, h) {
 }
 // (15/12) niente controlli DURANTE la ripresa: ogni controllo faceva saltare un fotogramma (buchi ogni 0,5 s).
 // Durante si prepara solo il riconoscimento; dopo lo Stop si guarda il FILE, fotogramma per fotogramma (1 al secondo).
+// (15/12) LOC automatico: posizione del telefono (GPS, funziona anche senza campo), cercata all'apertura e al Play
+let posPlay = null, posCerca = false;
+function cercaPosizione() {
+  if (posCerca || !navigator.geolocation) return;
+  posCerca = true;
+  navigator.geolocation.getCurrentPosition(
+    p => { posPlay = { lat: p.coords.latitude, lon: p.coords.longitude, t: Date.now() }; posCerca = false; },
+    () => { posCerca = false; },
+    { enableHighAccuracy: true, timeout: 30000, maximumAge: 600000 });
+}
 let datiStop = null;
 function avviaControlli() { esitoControlli = null; datiStop = null; preparaFaccia(); }
 function chiudiControlli() {
   datiStop = { durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay,
-               battute: battutePlay, lat: latPlay, audio: dest.stream.getAudioTracks().length > 0 };
+               battute: battutePlay, lat: latPlay, audio: dest.stream.getAudioTracks().length > 0, posizione: !!posPlay };
 }
 const attendi = (el, ev) => new Promise(ok => el.addEventListener(ev, ok, { once: true }));
 async function analizzaFile(file) {
@@ -450,7 +462,7 @@ function ferma() {
 function finito() {
   const tipo = recorder.mimeType || 'video/mp4';
   const ext = tipo.includes('webm') ? 'webm' : 'mp4';
-  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay && fileGiratoDopo);
+  const nome = T.nomeFile(inizioReg || new Date(), latPlay, +$('bpm').value, Math.round(+$('click').value), ext, giraPlay && fileGiratoDopo, posPlay);
   fileFatto = new File(pezzi, nome, { type: tipo.split(';')[0] });
   recorder = null;
   mostraAnteprima(); analizzaFile(fileFatto);
@@ -505,6 +517,7 @@ if ('serviceWorker' in navigator) {
 // del file insieme si disturbano
 function primo(e) {
   sbloccaAudio(); preparaFaccia();
+  if (!posPlay) cercaPosizione();
   const t = e && e.target;
   if (!flusso && !(t && t.closest && t.closest('#aggiungi, #file, #loop'))) accendiCamera();
 }

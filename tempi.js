@@ -7,10 +7,12 @@
 
   // "B3 fuori 2026-12-14 15-30-05 lat=176 bpm=130 click=4.mp4": il Mac legge da qui ritardo, BPM e click
   // gira = l'anteprima era girata (⇆): il Mac raddrizza il video come lo vedeva Giuseppe
-  function nomeFile(d, latS, bpm, click, ext, gira) {
+  function nomeFile(d, latS, bpm, click, ext, gira, geo) {
     const data = `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())} ${due(d.getHours())}-${due(d.getMinutes())}-${due(d.getSeconds())}`;
     const lat = Math.round((latS || 0) * 1000);
-    return `B3 fuori ${data} lat=${lat} bpm=${Number(bpm)} click=${click}${gira ? ' gira=1' : ''}.${ext}`;
+    // (15/12) geo = posizione del telefono al Play (4 decimali ~ 10 m) → a casa diventa la riga LOC
+    const pos = geo ? ` geo=${geo.lat.toFixed(4)},${geo.lon.toFixed(4)}` : '';
+    return `B3 fuori ${data} lat=${lat} bpm=${Number(bpm)} click=${click}${gira ? ' gira=1' : ''}${pos}.${ext}`;
   }
 
   // battuta che si sta sentendo: durante i click -click..-1, poi 1, 2, 3...
@@ -55,6 +57,8 @@
     else voce('cuffie', 'si', `Cuffie (${Math.round(d.lat * 1000)} ms)`);
     if (d.audio) voce('audio', 'si', 'Riferimento per la sincronia');
     else voce('audio', 'no', "Manca l'audio di riferimento");
+    if (d.posizione === true) voce('posizione', 'si', 'Posizione trovata (per la riga LOC)');
+    else if (d.posizione === false) voce('posizione', 'attenzione', 'Posizione non trovata: LOC andrà scritto a mano');
     return r;
   }
 
