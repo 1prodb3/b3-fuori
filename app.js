@@ -307,8 +307,10 @@ async function parti() {
 
   $('play').textContent = '■ Stop'; $('play').classList.add('ferma');
   stato('Registro… suona: ' + nome);
+  // (15/12) lampo bianco insieme al segno: illumina la faccia → nel video è il riferimento che allinea immagine e suono
+  const tLampo = t0 - 0.25;
   const conta = () => {
-    const b = T.battutaCorrente(ctx.currentTime, t0, bpm, click);
+    $('lampo').style.display = (ctx.currentTime >= tLampo && ctx.currentTime < tLampo + 0.15) ? 'block' : 'none';
     $('conta').textContent = T.testoConteggio(ctx.currentTime, t0, bpm, click, battutePlay);
     // (15/12) si ferma da solo poco dopo l'ultima battuta (puoi fermarla prima tu)
     if (ctx.currentTime >= T.fineAutomatica(t0, bpm, click, battutePlay, 0.75)) { ferma(); return; }
@@ -455,7 +457,7 @@ function mostraControlli() {
 function ferma() {
   if (recorder) chiudiControlli();
   sorgenti.forEach(s => { try { s.stop(); } catch (e) {} }); sorgenti = [];
-  cancelAnimationFrame(animazione); $('conta').textContent = '';
+  cancelAnimationFrame(animazione); $('conta').textContent = ''; $('lampo').style.display = 'none';
   if (recorder && recorder.state !== 'inactive') recorder.stop();
   fermaTela();
   $('play').textContent = '● Play'; $('play').classList.remove('ferma');
