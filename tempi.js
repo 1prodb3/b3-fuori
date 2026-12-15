@@ -53,6 +53,10 @@
     if (d.durataDopoLoop >= d.durataLoop) voce('lunghezza', 'si', d.battute ? `${quante} registrate` : 'Un giro intero del loop');
     else voce('lunghezza', 'no', `Non arrivato alla fine delle ${quante} (${Math.max(0, d.durataDopoLoop).toFixed(0)} s su ${d.durataLoop.toFixed(0)})`);
     if (!(d.lat > 0)) voce('cuffie', 'no', 'Ritardo delle cuffie non letto');
+    else if (d.ascolto === 'altoparlante') {   // (15/12) senza cuffie, scelto apposta
+      if (forseAltoparlante(d.lat)) voce('cuffie', 'si', `Altoparlante (${Math.round(d.lat * 1000)} ms)`);
+      else voce('cuffie', 'attenzione', `Hai scelto Altoparlante ma sembrano collegate le cuffie (${Math.round(d.lat * 1000)} ms)`);
+    }
     else if (forseAltoparlante(d.lat)) voce('cuffie', 'attenzione', `Altoparlante? (${Math.round(d.lat * 1000)} ms): se avevi le cuffie, rifalla`);
     else voce('cuffie', 'si', `Cuffie (${Math.round(d.lat * 1000)} ms)`);
     if (d.audio) voce('audio', 'si', 'Riferimento per la sincronia');
@@ -62,10 +66,18 @@
     return r;
   }
 
+  // (15/12) cosa mostrare in grande: durante i click il conto alla rovescia dei battiti (4 3 2 1), poi BAR n
+  function testoConteggio(t, t0, bpm, click, battute) {
+    if (t < t0) return '';
+    const totale = click * 4, i = Math.floor((t - t0) / (60 / bpm) + 1e-9);
+    if (i < totale) return String(totale - i);
+    return 'BAR ' + Math.min(battutaCorrente(t, t0, bpm, click), battute);
+  }
+
   // (15/12) conta quante battute Giuseppe vuole registrare, non quanto dura il file (export con stems: minuti)
   function durataBattute(bpm, battute) { return battute * battutaS(bpm); }
   // istante (orologio audio) in cui la ripresa si ferma da sola: click + battute + margine
   function fineAutomatica(t0, bpm, click, battute, margine) { return inizioLoop(t0, bpm, click) + durataBattute(bpm, battute) + margine; }
 
-  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante, valutaRipresa, durataBattute, fineAutomatica };
+  globalThis.Tempi = { battutaS, nomeFile, battutaCorrente, clickDaSuonare, inizioLoop, forseAltoparlante, valutaRipresa, durataBattute, fineAutomatica, testoConteggio };
 })();

@@ -106,3 +106,23 @@ test('(15/12) controllo della posizione: giallo se manca, verde se c\'è', () =>
   assert.equal(stato(T.valutaRipresa({ ...buona, posizione: false }), 'posizione'), 'attenzione');
   assert.equal(T.valutaRipresa(buona).find(x => x.chiave === 'posizione'), undefined);
 });
+
+// (15/12) conto alla rovescia durante i click, poi BAR
+test('(15/12) testoConteggio: 4 3 2 1 poi BAR 1', () => {
+  const b = 60 / 120;   // 0,5 s a battito
+  assert.equal(T.testoConteggio(9.9, 10, 120, 1, 16), '');
+  assert.equal(T.testoConteggio(10.0, 10, 120, 1, 16), '4');
+  assert.equal(T.testoConteggio(10 + b * 1.5, 10, 120, 1, 16), '3');
+  assert.equal(T.testoConteggio(10 + b * 3.9, 10, 120, 1, 16), '1');
+  assert.equal(T.testoConteggio(10 + b * 4.01, 10, 120, 1, 16), 'BAR 1');
+  assert.equal(T.testoConteggio(10, 10, 120, 2, 16), '8');
+  assert.equal(T.testoConteggio(10, 10, 120, 0, 16), 'BAR 1');
+  assert.equal(T.testoConteggio(10 + 100, 10, 120, 1, 16), 'BAR 16');
+});
+// (15/12) senza cuffie: altoparlante scelto apposta
+test('(15/12) ascolto altoparlante: verde se il ritardo è da altoparlante, giallo se sembrano cuffie', () => {
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0.013, ascolto: 'altoparlante' }), 'cuffie'), 'si');
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0.176, ascolto: 'altoparlante' }), 'cuffie'), 'attenzione');
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0.013, ascolto: 'cuffie' }), 'cuffie'), 'attenzione');
+  assert.equal(stato(T.valutaRipresa({ ...buona, lat: 0, ascolto: 'altoparlante' }), 'cuffie'), 'no');
+});

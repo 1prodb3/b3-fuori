@@ -12,11 +12,12 @@ $('bpm').value = imp.bpm || 130;
 $('click').value = String([0, 1, 2].includes(imp.click) ? imp.click : 1);
 $('camera').value = imp.camera || 'user';
 $('battute').value = String([4, 8, 16, 32].includes(imp.battute) ? imp.battute : 16);
+$('ascolto').value = imp.ascolto === 'altoparlante' ? 'altoparlante' : 'cuffie';
 function salvaImp() {
   localStorage.setItem('b3fuori', JSON.stringify({ bpm: +$('bpm').value, click: +$('click').value, battute: +$('battute').value,
-                                                   camera: $('camera').value, loop: $('loop').value }));
+                                                   camera: $('camera').value, loop: $('loop').value, ascolto: $('ascolto').value }));
 }
-['bpm', 'click', 'battute', 'camera', 'loop'].forEach(id => $(id).addEventListener('change', salvaImp));
+['bpm', 'click', 'battute', 'camera', 'loop', 'ascolto'].forEach(id => $(id).addEventListener('change', salvaImp));
 $('camera').addEventListener('change', () => accendiCamera());
 
 function stato(s) { $('stato').textContent = s; }
@@ -193,8 +194,9 @@ function mostraRitardo() {
   if (typeof lat !== 'number') { r.textContent = 'Ritardo cuffie: non disponibile'; return; }
   if (recorder && lat > latPlay) latPlay = lat;
   r.textContent = 'Ritardo cuffie: ' + Math.round(lat * 1000) + ' ms' + (navigator.standalone ? '' : ' (Safari)');
-  r.classList.toggle('male', T.forseAltoparlante(lat));
-  if (T.forseAltoparlante(lat) && !recorder) stato('Il ritardo è molto basso: stai usando l\'altoparlante? Se hai le cuffie collegate, chiudi del tutto l\'app e riaprila.');
+  const senzaCuffie = $('ascolto').value === 'altoparlante';   // (15/12) scelto apposta: niente avviso
+  r.classList.toggle('male', T.forseAltoparlante(lat) && !senzaCuffie);
+  if (T.forseAltoparlante(lat) && !senzaCuffie && !recorder) stato('Il ritardo è molto basso: stai usando l\'altoparlante? Se hai le cuffie collegate, chiudi del tutto l\'app e riaprila.');
 }
 // aspetta che iOS dia il ritardo vero (al massimo 1,5 s)
 async function ritardoStabile() {
@@ -307,7 +309,7 @@ async function parti() {
   stato('Registro… suona: ' + nome);
   const conta = () => {
     const b = T.battutaCorrente(ctx.currentTime, t0, bpm, click);
-    $('conta').textContent = ctx.currentTime < t0 ? '' : (b < 0 ? b : 'BAR ' + Math.min(b, battutePlay));
+    $('conta').textContent = T.testoConteggio(ctx.currentTime, t0, bpm, click, battutePlay);
     // (15/12) si ferma da solo poco dopo l'ultima battuta (puoi fermarla prima tu)
     if (ctx.currentTime >= T.fineAutomatica(t0, bpm, click, battutePlay, 0.75)) { ferma(); return; }
     animazione = requestAnimationFrame(conta);
@@ -386,7 +388,7 @@ let datiStop = null;
 function avviaControlli() { esitoControlli = null; datiStop = null; preparaFaccia(); }
 function chiudiControlli() {
   datiStop = { durataDopoLoop: ctx.currentTime - T.inizioLoop(t0, bpmPlay, clickPlay), durataLoop: durataLoopPlay,
-               battute: battutePlay, lat: latPlay, audio: dest.stream.getAudioTracks().length > 0, posizione: !!posPlay };
+               battute: battutePlay, lat: latPlay, audio: dest.stream.getAudioTracks().length > 0, posizione: !!posPlay, ascolto: $('ascolto').value };
 }
 const attendi = (el, ev) => new Promise(ok => el.addEventListener(ev, ok, { once: true }));
 async function analizzaFile(file) {
